@@ -186,6 +186,10 @@ toutes. Ce qu'elles établissent va sous `## Approche`, les tâches en dessous.
   - **Une fois la PR ouverte**, tes pushes suivants (correctifs de CI, retours de review) passent sans redemander : la
     relecture se fait sur la PR. Le hook les laisse passer, sous-modules compris, quel que soit le commit inscrit dans
     `push:` : pousse directement, ne conclus pas d'après le plan que c'est bloqué.
+- **Un trailer à chaque PR.** Si le projet a un skill de trailer (`yak-app-trailer` pour Yak-App…), enregistre la
+  vidéo de la fonctionnalité dès l'ouverture de la PR (ou dès que l'UI est finale) et mets-la en haut de la description,
+  sans attendre qu'on te le demande. Si le changement n'a rien à montrer (backend seul, script), dis-le dans la PR au
+  lieu de sauter l'étape en silence.
 - **Images dans une PR : jamais de chemin relatif.** `![avant](./before.png)` est résolu par GitHub en `/pull/before.png`, c'est un lien mort. N'utilise que des URLs d'images réellement hébergées, par exemple des pièces jointes GitHub (`https://github.com/user-attachments/assets/…`) téléversées via le navigateur, puis vérifie qu'elles s'affichent. Si tu ne peux pas téléverser, n'insère pas d'image : garde les captures dans `~/.cairn/proofs/<TICKET>/` et cite leur chemin sous `## Preuves`, cairn les affiche.
 - **`attente:`** n'apparaît que quand une décision humaine bloque. Écris-la en quelques mots (« Choisir entre migration et script »), pose la question dans ta réponse, puis attends. Retire la ligne une fois la réponse obtenue.
 - **`## Comment ça marche` explique le code à l'humain.** Il doit pouvoir répondre seul aux questions sur le ticket

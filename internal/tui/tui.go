@@ -1360,9 +1360,11 @@ func (m Model) allowPR() (tea.Model, tea.Cmd) {
 	if pane := agentPane(c); pane != "" {
 		prompt := fmt.Sprintf(i18n.T("Ouverture de la PR autorisée dans cairn pour %s : pousse la branche si ce n'est pas fait (le commit %s est autorisé), "+
 			"ouvre la PR, lie-la au ticket et passe le plan en `phase: review`. Ne la merge pas. "+
+			"Si le projet a un skill de trailer, enregistre la vidéo et mets-la en haut de la description de la PR ; s'il n'y a rien à montrer, dis-le. "+
 			"Une fois la PR ouverte, tes pushes suivants (correctifs de CI ou de review) passent sans redemander.",
 			"Opening the PR allowed in cairn for %s: push the branch if not done yet (commit %s is allowed), "+
 				"open the PR, link it to the ticket and set the plan to `phase: review`. Do not merge it. "+
+				"If the project has a trailer skill, record the video and put it at the top of the PR description; if there is nothing to show, say so. "+
 				"Once the PR is open, your next pushes (CI or review fixes) pass without asking again."), c.Key, shortSHA(head))
 		cmd = tea.Batch(cmd, func() tea.Msg {
 			return doneMsg{text: text + i18n.T(" Agent relancé.", " Agent resumed."), err: mux.Prompt(pane, prompt)}
