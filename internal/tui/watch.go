@@ -112,6 +112,9 @@ func (m *Model) onPhase(c *chantier.Chantier, phase string) tea.Cmd {
 	case chantier.Build.String():
 		return m.ticketInProgress(c)
 	case chantier.Shipped.String():
+		if c.ForReview {
+			return notify("cairn · "+c.Key+i18n.T(" relu", " reviewed"), c.Title())
+		}
 		return notify("cairn · "+c.Key+i18n.T(" livré", " shipped"), c.Title())
 	}
 	return nil

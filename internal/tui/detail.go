@@ -107,6 +107,11 @@ func (m Model) cardFor(c *chantier.Chantier) *card {
 				{"d", i18n.T("Relire le diff", "Review the diff"), hasWT},
 				agent,
 			}}
+	case s != nil && s.Relecture != "" && isReviewWait(s.Waiting):
+		d := parseDraft(draftOf(c))
+		return &card{color: warn, title: "⚠ " + i18n.T("À toi : relire le brouillon de relecture", "Your call: read the draft review"), since: since,
+			sub:     fmt.Sprintf(i18n.T("%s · %d commentaire(s) · Poster l'envoie sur la PR", "%s · %d comment(s) · Post sends it to the PR"), d.verdictLabel(), len(d.Comments)),
+			primary: true, actions: []button{{"v", i18n.T("Poster la review", "Post the review"), true}, {"d", "Diff", hasWT}, agent}}
 	case s != nil && s.Waiting != "":
 		var sub []string
 		q := len(s.OpenQuestions())
@@ -439,6 +444,9 @@ func (m Model) sectionOrder(c *chantier.Chantier) []string {
 	s := c.State
 	_, prOpen := m.prs[c.Key]
 	prOpen = prOpen && c.OpenPR() != nil
+	if s != nil && s.Relecture != "" {
+		return []string{"review", "pr", "code"}
+	}
 	switch {
 	case s != nil && (isPushWait(s.Waiting) || isPRWait(s.Waiting)):
 		return []string{"side", "manual", "how", "code", "proofs", "questions", "tasks", "goal", "approach", "pr"}
@@ -466,6 +474,8 @@ func (m Model) section(b *detailBuilder, c *chantier.Chantier, id string) {
 		m.secManual(b, c)
 	case "how":
 		m.secHow(b, c)
+	case "review":
+		m.secReview(b, c)
 	case "code":
 		m.secCode(b, c)
 	case "proofs":

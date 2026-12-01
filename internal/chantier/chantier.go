@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -182,7 +183,25 @@ func KeyRe(prefixes ...string) *regexp.Regexp {
 	for i, p := range prefixes {
 		alt[i] = regexp.QuoteMeta(p)
 	}
-	return regexp.MustCompile(`(?i)(?:^|[/_-])((?:` + strings.Join(alt, "|") + `)-\d+)(?:$|[^0-9])`)
+	return regexp.MustCompile(`(?i)(?:^|[/_-])((?:` + strings.Join(alt, "|") + `)-(?:PR)?\d+)(?:$|[^0-9])`)
+}
+
+// ReviewKey is the key of a chantier that reviews a pull request: its
+// ticket's when the branch or the title names one, else PREFIX-PR<number>.
+func ReviewKey(prefix string, number int, branch, title string) string {
+	re := KeyRe(prefix)
+	for _, s := range []string{branch, title} {
+		if m := re.FindStringSubmatch(s); m != nil && !IsReviewKey(m[1]) {
+			return strings.ToUpper(m[1])
+		}
+	}
+	return fmt.Sprintf("%s-PR%d", strings.ToUpper(prefix), number)
+}
+
+// IsReviewKey reports a key made for a pull request with no ticket.
+func IsReviewKey(key string) bool {
+	_, num, _ := strings.Cut(strings.ToUpper(key), "-")
+	return strings.HasPrefix(num, "PR")
 }
 
 // Source is what one project knows.
@@ -272,6 +291,14 @@ func Gather(in Input) ([]*Chantier, []mux.Agent) {
 	for key, c := range byKey {
 		if s, err := state.Load(state.PathFor(in.ChantiersDir, key)); err == nil {
 			c.State = s
+		}
+		// A review started from cairn: someone else's PR, whatever the
+		// tracker knows of it.
+		if c.State != nil && c.State.Relecture != "" {
+			c.ForReview = true
+			if !hasPR(c.PRs, c.State.Relecture) {
+				c.PRs = withGitHub(append(c.PRs, tracker.PullRequest{URL: c.State.Relecture, Number: prNumber(c.State.Relecture), State: "open", Branch: c.Branch}), in.GitHubPRs)
+			}
 		}
 	}
 
@@ -385,6 +412,45 @@ func Slug(title string, max int) string {
 		s = strings.TrimRight(s[:max], "-")
 	}
 	return s
+}
+
+// prNumber is the number at the end of a pull request URL, 0 if none.
+func prNumber(url string) int {
+	n, _ := strconv.Atoi(url[strings.LastIndex(url, "/")+1:])
+	return n
+}
+
+// ReviewPrompt is what the agent of a review chantier is asked first: read
+// the PR, write a draft review in draftPath, and stop for the human. cairn
+// posts it on GitHub once approved.
+func ReviewPrompt(key string, number int, url, title, author, draftPath, statePath string) string {
+	return fmt.Sprintf(i18n.T("Relis la PR #%d « %s » de %s (%s) pour le chantier %s. Le worktree est sur son dernier commit. "+
+		"Lis la description et le ticket lié s'il y en a un (`gh pr view %d`), puis le diff (`gh pr diff %d`, ou git diff contre la base). "+
+		"Cherche d'abord ce qui casse : bugs, cas limites, sécurité et données, migrations, effets de bord ailleurs dans le dépôt, tests manquants ; "+
+		"puis la lisibilité seulement si ça compte. Confie les recherches dans le dépôt au sous-agent cairn-explorer et les tests ou le build "+
+		"au sous-agent cairn-runner. Ne modifie aucun fichier du dépôt, ne commite rien, ne poste rien sur GitHub. "+
+		"Écris ta relecture dans %s, exactement sous cette forme :\n"+
+		"verdict: approve | changes | comment\n\n"+
+		"<le résumé pour l'auteur, en markdown : ce que fait la PR, ce qui va, ce qui bloque>\n\n"+
+		"## Commentaires\n"+
+		"- `chemin/du/fichier.ts:42` : le commentaire, avec la correction proposée\n\n"+
+		"Un commentaire par problème, sur une ligne ajoutée ou modifiée par la PR (le numéro de ligne du nouveau fichier). Écris pour l'auteur, "+
+		"dans sa langue, sans formule creuse. Quand c'est écrit, mets `attente: Valider la review` dans %s et arrête-toi : "+
+		"je relis ton brouillon, je le corrige si besoin, et cairn le poste sur la PR.",
+		"Review PR #%d \"%s\" by %s (%s) for chantier %s. The worktree is on its latest commit. "+
+			"Read the description and the linked ticket if any (`gh pr view %d`), then the diff (`gh pr diff %d`, or git diff against the base). "+
+			"Look first for what breaks: bugs, edge cases, security and data, migrations, side effects elsewhere in the repository, missing tests; "+
+			"then readability only where it matters. Hand searches in the repository to the cairn-explorer subagent and tests or the build "+
+			"to the cairn-runner subagent. Do not change any file of the repository, commit nothing, post nothing on GitHub. "+
+			"Write your review in %s, exactly in this shape:\n"+
+			"verdict: approve | changes | comment\n\n"+
+			"<the summary for the author, in markdown: what the PR does, what is good, what blocks>\n\n"+
+			"## Commentaires\n"+
+			"- `path/to/file.ts:42`: the comment, with the suggested fix\n\n"+
+			"One comment per problem, on a line the PR adds or changes (the line number in the new file). Write for the author, "+
+			"in their language, without empty phrases. Once written, set `attente: Valider la review` in %s and stop: "+
+			"I read your draft, fix it if needed, and cairn posts it on the PR."),
+		number, title, author, url, key, number, number, draftPath, statePath)
 }
 
 // PlanPrompt is what a new chantier's agent is asked first.

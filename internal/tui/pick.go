@@ -26,6 +26,11 @@ type pickState struct {
 	loading bool
 	cursor  int // row of list, -1 for the input
 	hover   int
+	// reviews: the "Relectures" tab, someone else's open pull requests to
+	// review instead of tickets to start (see review.go).
+	reviews bool
+	prs     []tracker.ReviewPR
+	prErr   error
 }
 
 type pickListMsg struct {
@@ -80,6 +85,9 @@ func (m Model) pickCreates() bool {
 }
 
 func (m Model) pickLoad() tea.Cmd {
+	if m.pick.reviews {
+		return m.reviewLoad()
+	}
 	p := m.pickProject()
 	m.pick.list = nil
 	if p == nil || p.tr == nil || m.pickCreates() {
@@ -142,6 +150,9 @@ func (m Model) pickKeyPress(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case tea.KeyEsc:
 		m.view = ""
 		return m, nil
+	case tea.KeyCtrlR:
+		p.reviews, p.input, p.cursor, p.hover = !p.reviews, "", -1, -1
+		return m, m.pickLoad()
 	case tea.KeyTab:
 		if len(m.projects) > 1 {
 			p.project = (p.project + 1) % len(m.projects)
@@ -159,9 +170,18 @@ func (m Model) pickKeyPress(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		p.cursor = max(-1, p.cursor-1)
 		return m, nil
 	case tea.KeyDown:
-		p.cursor = min(len(p.list)-1, p.cursor+1)
+		p.cursor = min(m.pickLen()-1, p.cursor+1)
 		return m, nil
 	case tea.KeyEnter:
+		if p.reviews {
+			if p.cursor < 0 && len(p.prs) > 0 {
+				p.cursor = 0
+			}
+			if p.cursor >= 0 && p.cursor < len(p.prs) {
+				return m.startReview(m.pickProject(), p.prs[p.cursor])
+			}
+			return m, nil
+		}
 		if p.cursor >= 0 && p.cursor < len(p.list) {
 			return m.startTicket(m.pickProject(), p.list[p.cursor])
 		}
@@ -170,10 +190,13 @@ func (m Model) pickKeyPress(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m.fetchTyped()
 	case tea.KeySpace:
-		if m.pickCreates() {
+		if !p.reviews && m.pickCreates() {
 			p.input += " "
 		}
 	case tea.KeyRunes:
+		if p.reviews {
+			return m, nil
+		}
 		for _, r := range k.Runes {
 			switch {
 			case m.pickCreates():
@@ -294,10 +317,20 @@ func (m Model) pickMouse(ev tea.MouseMsg) (tea.Model, tea.Cmd) {
 		m.view = ""
 	case ev.Y == m.footerRow():
 		return m.footerClick(ev.X)
+	case item >= 0 && p.reviews:
+		return m.startReview(m.pickProject(), p.prs[item])
 	case item >= 0:
 		return m.startTicket(m.pickProject(), p.list[item])
 	}
 	return m, nil
+}
+
+// pickLen is the number of rows to pick from in the current tab.
+func (m Model) pickLen() int {
+	if m.pick.reviews {
+		return len(m.pick.prs)
+	}
+	return len(m.pick.list)
 }
 
 func (m Model) pickButtons() []button {
@@ -305,6 +338,11 @@ func (m Model) pickButtons() []button {
 	out := []button{
 		{"esc", i18n.T("Retour", "Back"), true},
 		{"enter", i18n.T("Lancer le plan", "Start the plan"), p.input != "" || p.cursor >= 0},
+		{"ctrl+r", i18n.T("Relectures", "Reviews"), true},
+	}
+	if p.reviews {
+		out[1] = button{"enter", i18n.T("Lancer la relecture", "Start the review"), len(p.prs) > 0}
+		out[2] = button{"ctrl+r", i18n.T("Tickets", "Tickets"), true}
 	}
 	if len(m.projects) > 1 {
 		out = append(out, button{"tab", i18n.T("Projet", "Project"), true})
@@ -317,6 +355,9 @@ func (m Model) pickRows() ([]string, []int) {
 	p := m.pick
 	var lines []string
 	var owners []int
+	if p.reviews {
+		return m.reviewRows()
+	}
 	for i, is := range p.list {
 		meta := is.Status
 		if is.Priority != "" {
@@ -343,6 +384,9 @@ func (m Model) pickRows() ([]string, []int) {
 
 func (m Model) pickView() string {
 	p := m.pick
+	if p.reviews {
+		return m.reviewPickView()
+	}
 	head := sKey.Render(backLabel()) + "   " + sTitle.Render(i18n.T("Nouveau ticket", "New ticket"))
 	proj := m.pickProject()
 	if proj != nil && len(m.projects) > 1 {
