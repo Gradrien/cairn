@@ -77,7 +77,10 @@ func (m *Model) observe() tea.Cmd {
 		if c.Phase != chantier.ToPlan {
 			events := journal.Read(dir, key)
 			last, _ := journal.LastPhase(events)
-			if now := c.Phase.String(); last != now {
+			// Shipped with no journal: put away already (its journal is in
+			// the archive) or never followed. Writing a phase would bring
+			// back a journal for a chantier that is gone.
+			if now := c.Phase.String(); last != now && !(last == "" && c.Phase == chantier.Shipped) {
 				if journal.Append(dir, key, "phase:"+now) == nil {
 					events = journal.Read(dir, key)
 				}
