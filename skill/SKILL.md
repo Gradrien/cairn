@@ -161,6 +161,10 @@ toutes. Ce qu'elles établissent va sous `## Approche`, les tâches en dessous.
 
    Puis mets `attente: Valider le plan`, lance `cairn sync` et arrête-toi, sans coder.
 
+## Chantier de relecture
+
+Un fichier avec `relecture: <lien de PR>` dans son frontmatter relit la PR de quelqu'un d'autre : pas de plan, pas de tâches, pas de code. Tu ne modifies pas le dépôt, tu ne commites rien, tu ne postes rien sur GitHub. Ton brouillon va dans `<TICKET>.review.md`, à côté du fichier : `verdict: approve | changes | comment`, le résumé pour l'auteur, puis `## Commentaires` avec un item `` - `chemin:ligne` : commentaire `` par problème, sur une ligne que la PR ajoute ou modifie. Puis `attente: Valider la review` et tu t'arrêtes : l'humain relit et cairn poste.
+
 ## Les règles
 
 - **La taille suit le ticket.** XS ou S : une `## Approche` de quelques lignes et quelques tâches. L ou XL : un plan plus détaillé, mais toujours en tâches vérifiables. Pas d'autre fichier de plan.

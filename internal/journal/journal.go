@@ -78,16 +78,17 @@ func PhaseSince(events []Event) time.Time {
 	return at
 }
 
-// Archive moves a chantier's plan and journal to dir/../archive.
+// Archive moves a chantier's plan, journal and draft review to dir/../archive.
 func Archive(dir, key string) error {
 	arch := filepath.Join(filepath.Dir(dir), "archive")
 	if err := os.MkdirAll(arch, 0o755); err != nil {
 		return err
 	}
-	for _, ext := range []string{".md", ".log"} {
+	stamp := time.Now().Format("20060102-150405")
+	for _, ext := range []string{".md", ".log", ".review.md"} {
 		src := filepath.Join(dir, strings.ToUpper(key)+ext)
 		if _, err := os.Stat(src); err == nil {
-			dst := filepath.Join(arch, strings.ToUpper(key)+"-"+time.Now().Format("20060102-150405")+ext)
+			dst := filepath.Join(arch, strings.ToUpper(key)+"-"+stamp+ext)
 			if err := os.Rename(src, dst); err != nil {
 				return err
 			}

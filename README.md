@@ -376,6 +376,12 @@ form. If a `repo` is wrong, cairn says so on startup and points to the file.
 - **Reviews.** A chantier whose PRs are all someone else's (none in `gh pr list --author @me`) is a review, not
   something you ship: it sits in its own *À relire* section of the list, in the Herdr app's panel and in its own
   board column, and says *Relecture* instead of its phase.
+- **Starting a review.** `w` (or *Relectures* in the new ticket screen, `ctrl+r` there) lists the open PRs that are
+  not yours, those that ask for your review first. Picking one fetches `refs/pull/<n>/head` (forks included), makes a
+  worktree on it (branch `cairn-review/<key>`, key from the ticket the PR names, else `KEY-PR<n>`) and asks an agent
+  for a draft review in `~/.cairn/chantiers/<KEY>.review.md` (`verdict:`, the summary, then `## Commentaires` with
+  `` `path:line` `` items). Nothing goes to GitHub until you click *Poster la review*: cairn posts one GitHub review
+  with the comments on their lines (in its text when GitHub refuses a line), then puts the chantier away.
 - **Data.** herdr's socket API for agents and workspaces, the tracker's API for tickets (Linear's GraphQL API,
   another tracker's API, or the chantier files themselves), `gh` for PRs, CI and images.
   Claude Code's transcripts for what the agents consumed (read incrementally, never written).

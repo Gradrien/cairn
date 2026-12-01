@@ -155,23 +155,41 @@ func (m Model) cleanup(c *chantier.Chantier, force bool) tea.Cmd {
 		}
 	}
 	head := m.prs[key].HeadOid
+	var repo string
+	if p := m.projectOf(c); p != nil {
+		repo = p.cfg.Repo
+	}
 	return func() tea.Msg {
 		if linked {
 			if !force && isDirty(wt) {
 				return cleanedMsg{key: key, keep: i18n.T("changements non commités", "uncommitted changes")}
 			}
-			if !force && unpushed(wt, head) {
+			if !force && (unpushed(wt, head) || submodulesUnpushed(wt)) {
 				return cleanedMsg{key: key, keep: i18n.T("commits absents de GitHub", "commits not on GitHub")}
 			}
+			// cairn has checked what could be lost, so git is told to remove
+			// anyway: without it, git refuses any worktree with a submodule.
+			// Read-only folders left by tools would stop it halfway.
+			mux.MakeWritable(wt)
 			var err error
 			if ws != "" {
-				err = mux.RemoveWorktree(ws, force)
+				err = mux.RemoveWorktree(ws, true)
 			} else {
-				args := []string{"-C", wt, "worktree", "remove", wt}
-				if force {
-					args = append(args, "--force")
+				var out []byte
+				out, err = exec.Command("git", "-C", wt, "worktree", "remove", "--force", wt).CombinedOutput()
+				if err != nil {
+					err = fmt.Errorf("git worktree remove: %s", strings.TrimSpace(string(out)))
 				}
-				err = exec.Command("git", args...).Run()
+			}
+			// A removal stopped halfway leaves a folder git still lists:
+			// finish it rather than leave it for you to delete by hand.
+			if err != nil && repo != "" {
+				if cerr := mux.ClearWorktree(repo, wt); cerr == nil {
+					err = nil
+					if ws != "" {
+						_ = mux.CloseWorkspace(ws)
+					}
+				}
 			}
 			if err != nil {
 				return cleanedMsg{key: key, keep: i18n.T("nettoyage impossible", "cleanup failed"), err: err}
@@ -206,6 +224,22 @@ func unpushed(dir, prHead string) bool {
 	}
 	out, err := exec.Command("git", "-C", dir, "rev-list", "--count", "HEAD", "--not", "--remotes").Output()
 	return err != nil || strings.TrimSpace(string(out)) != "0"
+}
+
+// submodulesUnpushed reports commits of a submodule that no remote has:
+// the worktree goes with its submodules, so would those commits.
+func submodulesUnpushed(dir string) bool {
+	out, err := exec.Command("git", "-C", dir, "submodule", "--quiet", "foreach", "--recursive",
+		"git rev-list --count HEAD --not --remotes").Output()
+	if err != nil {
+		return true
+	}
+	for _, n := range strings.Fields(string(out)) {
+		if n != "0" {
+			return true
+		}
+	}
+	return false
 }
 
 // closeRisk is what closing a chantier by hand would throw away.

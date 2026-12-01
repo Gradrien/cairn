@@ -447,6 +447,18 @@ func (m Model) nativeSection(c *chantier.Chantier, id string) *nativeSection {
 			sec.Items = append(sec.Items, it)
 		}
 		return sec
+	case "review":
+		if c.State == nil || c.State.Relecture == "" {
+			return nil
+		}
+		sec := &nativeSection{ID: id, Title: reviewTitle(), Hint: tilde(state.ReviewPath(chantiersDir(), c.Key)), Text: draftOf(c)}
+		if sec.Text == "" {
+			sec.Lines = []string{i18n.T("L'agent n'a pas encore écrit son brouillon.", "The agent has not written its draft yet.")}
+		} else {
+			d := parseDraft(sec.Text)
+			sec.Count = fmt.Sprintf("%s · %d", d.verdictLabel(), len(d.Comments))
+		}
+		return sec
 	case "how":
 		plan, _ := m.planOf(c)
 		if plan == nil || (plan.HowItWorks == "" && c.Phase < chantier.Build) {

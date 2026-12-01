@@ -8,6 +8,7 @@
 //	                                 pushes pass while HEAD is <commit>; without one, the
 //	                                 next push pins it)
 //	pr: autorisée                   (set by cairn: the agent may open the pull request)
+//	relecture: <PR URL>             (a review of someone else's PR; draft in <KEY>.review.md)
 //	---
 //	a short summary (objective, decisions) before the first "##" heading;
 //	tasks "- [ ]" todo, "- [~]" in progress, "- [x]" done;
@@ -55,6 +56,7 @@ type State struct {
 	Waiting     string
 	Push        string // "autorisé <commit>" once a human allowed pushing that commit
 	PR          string // "autorisée" once a human allowed opening the pull request
+	Relecture   string // URL of someone else's pull request this chantier reviews
 	Title       string // the first "# " heading, without its "KEY · " prefix
 	Tasks       []Task
 	SideEffects []Task
@@ -137,6 +139,8 @@ func Parse(path, text string) *State {
 			s.Push = v
 		case "pr":
 			s.PR = v
+		case "relecture", "review":
+			s.Relecture = v
 		}
 	}
 	s.parseBody()
@@ -405,6 +409,8 @@ func (s *State) Set(key, value string) {
 		s.Push = value
 	case "pr":
 		s.PR = value
+	case "relecture":
+		s.Relecture = value
 	}
 }
 
@@ -482,6 +488,18 @@ func (s *State) Save() error { return os.WriteFile(s.Path, []byte(s.String()), 0
 func New(path, key, title string) *State {
 	return Parse(path, "---\nticket: "+key+"\nphase: plan\n---\n# "+key+" · "+title+"\n\n"+
 		"(Le plan arrive : l'agent l'écrit ici.)\n")
+}
+
+// NewReview is the file of a chantier that reviews someone else's pull
+// request: its draft review is written next to it (ReviewPath).
+func NewReview(path, key, title, prURL string) *State {
+	return Parse(path, "---\nticket: "+key+"\nphase: review\nrelecture: "+prURL+"\n---\n# "+key+" · "+title+"\n\n"+
+		"(Relecture en cours : l'agent écrit son brouillon à côté.)\n")
+}
+
+// ReviewPath is where a review chantier's agent writes its draft review.
+func ReviewPath(dir, key string) string {
+	return filepath.Join(dir, strings.ToUpper(key)+".review.md")
 }
 
 // AddAsked writes a question and its answer under "### Questions posées" in

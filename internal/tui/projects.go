@@ -199,7 +199,7 @@ func readProject(p *project) (res projectIssues) {
 		keys = append(keys, key)
 	}
 	for _, key := range keys {
-		if known[key] || len(res.extra) >= 15 {
+		if known[key] || chantier.IsReviewKey(key) || len(res.extra) >= 15 {
 			continue
 		}
 		known[key] = true

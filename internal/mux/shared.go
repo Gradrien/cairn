@@ -88,6 +88,53 @@ func removeGitWorktree(path string, force bool) error {
 	return nil
 }
 
+// MakeWritable gives back write permission on the directories of a tree:
+// tools (pnpm, Go, caches) leave read-only directories that stop git
+// worktree remove halfway with "Permission denied".
+func MakeWritable(root string) {
+	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil || !d.IsDir() || d.Type()&os.ModeSymlink != 0 {
+			return nil
+		}
+		if info, err := d.Info(); err == nil && info.Mode().Perm()&0o200 == 0 {
+			_ = os.Chmod(p, info.Mode().Perm()|0o700)
+		}
+		return nil
+	})
+}
+
+// ClearWorktree finishes what a failed removal left of a linked worktree of
+// repo. git, stopped halfway by "Permission denied", has already forgotten
+// the worktree but leaves its folder: it is recognised by its .git file,
+// which points into repo's worktrees. The main checkout (a .git folder) and
+// anything that is not repo's never go.
+func ClearWorktree(repo, path string) error {
+	real := func(p string) string {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return r
+		}
+		return filepath.Clean(p)
+	}
+	out, err := exec.Command("git", "-C", repo, "rev-parse", "--path-format=absolute", "--git-common-dir").Output()
+	if err != nil {
+		return fmt.Errorf("git rev-parse (%s): %w", repo, err)
+	}
+	common := real(strings.TrimSpace(string(out)))
+	data, err := os.ReadFile(filepath.Join(path, ".git")) // a folder (main checkout) fails here
+	gitdir, ok := strings.CutPrefix(strings.TrimSpace(string(data)), "gitdir: ")
+	if err != nil || !ok || !within(real(absTo(path, gitdir)), filepath.Join(common, "worktrees")) {
+		return fmt.Errorf(i18n.T("%s n'est pas un worktree de %s", "%s is not a worktree of %s"), path, repo)
+	}
+	MakeWritable(path)
+	if err := os.RemoveAll(path); err != nil {
+		return err
+	}
+	if out, err := exec.Command("git", "-C", repo, "worktree", "prune").CombinedOutput(); err != nil {
+		return fmt.Errorf("git worktree prune: %s", strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
 func within(dir, root string) bool {
 	if dir == "" {
 		return false

@@ -34,6 +34,7 @@ type nativePick struct {
 	Input    string        `json:"input"`
 	Issues   []nativeIssue `json:"issues"`
 	Error    string        `json:"error,omitempty"`
+	Reviews  bool          `json:"reviews,omitempty"` // the "Relectures" tab: Issues are pull requests
 }
 
 // nativeSetting is one row of the settings (s): a section header, or a field.
@@ -92,6 +93,16 @@ func (m Model) nativePick() *nativePick {
 		} else if q.err != nil {
 			out.Error = q.err.Error()
 		}
+	}
+	if p.reviews {
+		out.Reviews, out.Tracker, out.Error = true, "GitHub", ""
+		if p.prErr != nil {
+			out.Error = p.prErr.Error()
+		}
+		for _, pr := range p.prs {
+			out.Issues = append(out.Issues, nativeIssue{Key: fmt.Sprintf("#%d", pr.Number), Title: pr.Title, Status: reviewMeta(pr), URL: pr.URL})
+		}
+		return out
 	}
 	for _, is := range p.list {
 		out.Issues = append(out.Issues, nativeIssue{Key: strings.ToUpper(is.ID), Title: is.Title, Status: is.Status, Priority: is.Priority, Estimate: is.Estimate, URL: is.URL})
@@ -190,10 +201,23 @@ func (m Model) runViewRequest(r native.Request) (Model, tea.Cmd, bool) {
 		m.overlay = ""
 		next, cmd = entries[r.Index].run(m)
 	case "pick-take":
+		if m.pick != nil && m.pick.reviews {
+			if r.Index < 0 || r.Index >= len(m.pick.prs) {
+				return m, nil, true
+			}
+			next, cmd = m.startReview(m.pickProject(), m.pick.prs[r.Index])
+			break
+		}
 		if m.pick == nil || r.Index < 0 || r.Index >= len(m.pick.list) {
 			return m, nil, true
 		}
 		next, cmd = m.startTicket(m.pickProject(), m.pick.list[r.Index])
+	case "pick-reviews":
+		if m.pick == nil {
+			return m, nil, true
+		}
+		m.pick.reviews, m.pick.input, m.pick.cursor = r.Text != "off", "", -1
+		return m, m.pickLoad(), true
 	case "pick-type":
 		if m.pick == nil {
 			return m, nil, true
