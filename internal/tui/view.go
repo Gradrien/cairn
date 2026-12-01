@@ -666,6 +666,7 @@ func (m Model) chantierButtons(c *chantier.Chantier) []button {
 	push(button{"enter", i18n.T("Aller à l'agent", "Go to agent"), len(c.Agents) > 0 || len(c.Workspaces) > 0})
 	push(button{"d", "Diff", hasWT})
 	push(m.testButton(c))
+	push(m.reviewTestsButton(c))
 	push(button{"p", i18n.T("Planifier", "Plan"), c.Issue != nil && (!hasWT || c.Main)})
 	push(button{"v", i18n.T("Valider", "Approve"), s != nil && s.Waiting != "" && !isPushWait(s.Waiting) && !isPRWait(s.Waiting)})
 	push(button{"a", i18n.T("Pousser", "Push"), m.canAllowPush(c)})
@@ -690,7 +691,7 @@ func (m Model) chantierButtons(c *chantier.Chantier) []button {
 // canAllowPush: the plan blocks pushes and the work is far enough to push.
 func (m Model) canAllowPush(c *chantier.Chantier) bool {
 	s := c.State
-	return s != nil && c.Phase != chantier.Shipped && !m.pushValid(c) && (isPushWait(s.Waiting) || c.Phase >= chantier.Build)
+	return s != nil && !c.ForReview && c.Phase != chantier.Shipped && !m.pushValid(c) && (isPushWait(s.Waiting) || c.Phase >= chantier.Build)
 }
 
 // hints are the global keys shown on the right of the main and board footers.

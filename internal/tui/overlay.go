@@ -544,6 +544,7 @@ func helpSections() []helpSection {
 			{"P", i18n.T("ouvrir la PR", "open the PR")},
 			{"x", i18n.T("fermer un chantier livré, ou l'abandonner", "close a shipped ticket, or abandon one")},
 			{"h", i18n.T("tester dans le dépôt principal", "test in the main checkout")},
+			{"m", i18n.T("relecture : lister les tests à faire à la main", "review: list the tests to do by hand")},
 			{"f", i18n.T("corriger la CI", "fix the CI")},
 			{"p", i18n.T("planifier", "plan")},
 			{"n", i18n.T("nouveau ticket", "new ticket")},

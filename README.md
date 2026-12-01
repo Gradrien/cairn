@@ -376,6 +376,9 @@ form. If a `repo` is wrong, cairn says so on startup and points to the file.
 - **Reviews.** A chantier whose PRs are all someone else's (none in `gh pr list --author @me`) is a review, not
   something you ship: it sits in its own *À relire* section of the list, in the Herdr app's panel and in its own
   board column, and says *Relecture* instead of its phase.
+  Since you did not write it, `m` (*Lister les tests*) has a short-lived agent read the PR's description and diff,
+  plus the code around it, and write the steps to try by hand under `## Tester à la main` of a plan file kept for
+  the review. You tick them like any other; a step that fails keeps what you saw under it, for your review comments.
 - **Data.** herdr's socket API for agents and workspaces, the tracker's API for tickets (Linear's GraphQL API,
   another tracker's API, or the chantier files themselves), `gh` for PRs, CI and images.
   Claude Code's transcripts for what the agents consumed (read incrementally, never written).

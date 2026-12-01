@@ -419,3 +419,34 @@ func TestLint(t *testing.T) {
 		t.Errorf("%d problems:\n%s", len(got), all)
 	}
 }
+
+func TestSetManual(t *testing.T) {
+	steps := "Lance `x`.\n\n- [ ] a → b\n- [ ] c → d"
+	// Inserted before the proofs.
+	s := Parse("p", "---\nphase: build\n---\n# K · t\n\n- [x] fait\n\n## Preuves\n- ok\n")
+	s.SetManual(steps)
+	if want := "# K · t\n\n- [x] fait\n\n## Tester à la main\n\nLance `x`.\n\n- [ ] a → b\n- [ ] c → d\n\n## Preuves\n- ok\n"; s.body != want {
+		t.Fatalf("before proofs:\n%q\nwant\n%q", s.body, want)
+	}
+	if s.Phase != "build" || len(s.ManualSteps) != 2 || len(s.Proofs) != 1 || len(s.Tasks) != 1 {
+		t.Fatalf("reparsed: %+v", s)
+	}
+	// Replaced in place, the rest kept.
+	s.SetManual("- [ ] e → f")
+	if !strings.Contains(s.body, "## Tester à la main\n\n- [ ] e → f\n\n## Preuves") || strings.Contains(s.body, "a → b") || len(s.ManualSteps) != 1 {
+		t.Fatalf("replaced:\n%s", s.body)
+	}
+	// At the end of a review's bare file.
+	r := NewReview("p", "K-1", "Titre")
+	r.SetManual(steps)
+	if !strings.HasSuffix(r.String(), "# K-1 · Titre\n\n## Tester à la main\n\nLance `x`.\n\n- [ ] a → b\n- [ ] c → d\n") || r.Phase != "review" {
+		t.Fatalf("review:\n%s", r.String())
+	}
+	// A note lands under its step and is not a step.
+	if !r.NoteManual(0, "  rien ne\nse passe ") || !strings.Contains(r.body, "- [ ] a → b\n  - ✗ rien ne se passe\n- [ ] c → d") || len(r.ManualSteps) != 2 {
+		t.Fatalf("note:\n%s", r.body)
+	}
+	if !r.TickManual(1, true) || !strings.Contains(r.body, "- [x] c → d") {
+		t.Fatalf("tick after note:\n%s", r.body)
+	}
+}

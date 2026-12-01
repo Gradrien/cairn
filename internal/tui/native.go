@@ -399,6 +399,9 @@ func (m Model) nativeSection(c *chantier.Chantier, id string) *nativeSection {
 		}
 		return sec
 	case "manual":
+		if (s == nil || len(s.ManualSteps) == 0 && len(s.ManualSetup) == 0) && m.reviewTestsButton(c).enabled {
+			return &nativeSection{ID: id, Title: i18n.T("Tester à la main", "Manual test"), Hint: i18n.T("m : lister les tests à faire pour cette relecture", "m: list the tests to do for this review")}
+		}
 		if s == nil || (len(s.ManualSteps) == 0 && len(s.ManualSetup) == 0) {
 			if s != nil && c.Phase >= chantier.Build {
 				return &nativeSection{ID: id, Title: i18n.T("Tester à la main", "Manual test"), Hint: i18n.T("pas encore de protocole dans le plan", "no protocol in the plan yet")}
