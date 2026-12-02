@@ -119,3 +119,44 @@ func TestMovedByHandIsNoTest(t *testing.T) {
 		t.Fatal("a checkout moved back to a branch by hand is no longer under test")
 	}
 }
+
+// A submodule left on another commit is not a change of the checkout: the
+// stash would not take it, so it must not block starting or ending a test.
+func TestSubmoduleDoesNotBlockTest(t *testing.T) {
+	root := t.TempDir()
+	sub, repo, wt := filepath.Join(root, "docs"), filepath.Join(root, "app"), filepath.Join(root, "app-800")
+	run(t, root, "init", "-q", "-b", "main", sub)
+	write(t, filepath.Join(sub, "doc.txt"), "v1\n")
+	run(t, sub, "add", ".")
+	run(t, sub, "commit", "-qm", "doc v1")
+	run(t, root, "init", "-q", "-b", "main", repo)
+	write(t, filepath.Join(repo, "app.txt"), "v1\n")
+	run(t, repo, "add", ".")
+	run(t, repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "docs")
+	run(t, repo, "commit", "-qm", "init")
+	run(t, repo, "worktree", "add", "-q", "-b", "yak-800", wt)
+	write(t, filepath.Join(wt, "app.txt"), "v800\n")
+	run(t, wt, "commit", "-qam", "800")
+
+	write(t, filepath.Join(repo, "docs", "doc.txt"), "v2\n")
+	run(t, filepath.Join(repo, "docs"), "commit", "-qam", "doc v2")
+	write(t, filepath.Join(repo, "docs", "doc.txt"), "wip\n")
+
+	p, err := Prepare(repo, "yak-800")
+	if err != nil || p.Dirty != 0 {
+		t.Fatalf("prepare: %+v %v", p, err)
+	}
+	s := Store{Path: filepath.Join(root, "cache", "localtest.json")}
+	if err := s.Start(repo, "YAK-800", "yak-800"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Start(repo, "YAK-800", "yak-800"); err != nil {
+		t.Fatalf("a submodule blocks replacing the test: %v", err)
+	}
+	if err := s.Stop(repo); err != nil {
+		t.Fatalf("a submodule blocks ending the test: %v", err)
+	}
+	if got := run(t, repo, "symbolic-ref", "--short", "HEAD"); got != "main" {
+		t.Fatalf("back on %q", got)
+	}
+}
