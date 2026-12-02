@@ -100,8 +100,7 @@ func Prepare(repo, branch string) (Plan, error) {
 		}
 	}
 	p.From = current(repo)
-	dirty, _ := git(repo, "status", "--porcelain", "--untracked-files=no")
-	if dirty != "" {
+	if dirty := changes(repo); dirty != "" {
 		p.Dirty = len(strings.Split(dirty, "\n"))
 	}
 	if n, err := git(repo, "rev-list", "--count", "HEAD.."+branch); err == nil {
@@ -130,7 +129,7 @@ func (s Store) Start(repo, key, branch string) error {
 	if testing {
 		ses.Back, ses.Stash = prev.Back, prev.Stash
 	}
-	if dirty, _ := git(repo, "status", "--porcelain", "--untracked-files=no"); dirty != "" {
+	if dirty := changes(repo); dirty != "" {
 		if testing {
 			return fmt.Errorf(i18n.T("%s a des changements faits pendant le test : commit, stash ou annule-les d'abord", "%s has changes made during the test: commit, stash or discard them first"), filepath.Base(repo))
 		}
@@ -169,7 +168,7 @@ func (s Store) Stop(repo string) error {
 	if !ok {
 		return nil
 	}
-	if dirty, _ := git(repo, "status", "--porcelain", "--untracked-files=no"); dirty != "" {
+	if dirty := changes(repo); dirty != "" {
 		return fmt.Errorf(i18n.T("%s a des changements faits pendant le test : commit, stash ou annule-les d'abord", "%s has changes made during the test: commit, stash or discard them first"), filepath.Base(repo))
 	}
 	if _, err := git(repo, "checkout", ses.Back); err != nil {
@@ -196,6 +195,14 @@ func stashRef(repo, sha string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf(i18n.T("le stash de tes changements (%s) a disparu", "the stash of your changes (%s) is gone"), short(sha))
+}
+
+// changes are repo's uncommitted changes, as git status lists them.
+// Submodules are left out: git stash does not set them aside and a checkout
+// does not move them, so one left on another commit would block every test.
+func changes(repo string) string {
+	out, _ := git(repo, "status", "--porcelain", "--untracked-files=no", "--ignore-submodules")
+	return out
 }
 
 // current is the checkout's branch, or its short commit when detached.
