@@ -537,6 +537,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		cmd := m.rebuild()
 		return m, cmd
+	case reviewListMsg:
+		m = m.onReviewList(msg)
+		return m, nil
 	case pickListMsg:
 		if m.pick != nil {
 			if msg.project != m.pick.project {
@@ -756,6 +759,8 @@ func (m Model) mainKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	case "n":
 		return m.openPick()
+	case "w":
+		return m.openReviews()
 	case "s":
 		return m.openSettings()
 	case "r":
@@ -1075,6 +1080,8 @@ func keyFor(k string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyEsc}
 	case "ctrl+k":
 		return tea.KeyMsg{Type: tea.KeyCtrlK}
+	case "ctrl+r":
+		return tea.KeyMsg{Type: tea.KeyCtrlR}
 	case "tab":
 		return tea.KeyMsg{Type: tea.KeyTab}
 	}
@@ -1490,6 +1497,9 @@ func (m Model) validate() (tea.Model, tea.Cmd) {
 	if c == nil || c.State == nil || c.State.Waiting == "" {
 		m.say(i18n.T("Rien à valider ici.", "Nothing to approve here."), nil)
 		return m, nil
+	}
+	if c.State.Relecture != "" && isReviewWait(c.State.Waiting) {
+		return m.postReview(c)
 	}
 	s := c.State
 	waiting := s.Waiting

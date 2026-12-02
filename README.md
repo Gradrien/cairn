@@ -379,6 +379,12 @@ form. If a `repo` is wrong, cairn says so on startup and points to the file.
   Since you did not write it, `m` (*Lister les tests*) has a short-lived agent read the PR's description and diff,
   plus the code around it, and write the steps to try by hand under `## Tester à la main` of a plan file kept for
   the review. You tick them like any other; a step that fails keeps what you saw under it, for your review comments.
+- **Starting a review.** `w` (or *Relectures* in the new ticket screen, `ctrl+r` there) lists the open PRs that are
+  not yours, those that ask for your review first. Picking one fetches `refs/pull/<n>/head` (forks included), makes a
+  worktree on it (branch `cairn-review/<key>`, key from the ticket the PR names, else `KEY-PR<n>`) and asks an agent
+  for a draft review in `~/.cairn/chantiers/<KEY>.review.md` (`verdict:`, the summary, then `## Commentaires` with
+  `` `path:line` `` items). Nothing goes to GitHub until you click *Poster la review*: cairn posts one GitHub review
+  with the comments on their lines (in its text when GitHub refuses a line), then puts the chantier away.
 - **Data.** herdr's socket API for agents and workspaces, the tracker's API for tickets (Linear's GraphQL API,
   another tracker's API, or the chantier files themselves), `gh` for PRs, CI and images.
   Claude Code's transcripts for what the agents consumed (read incrementally, never written).

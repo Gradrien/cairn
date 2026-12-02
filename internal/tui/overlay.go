@@ -133,6 +133,7 @@ func (m Model) paletteEntries() []palEntry {
 	}
 	for _, g := range []button{
 		{"n", i18n.T("Nouveau ticket", "New ticket"), len(m.projects) > 0},
+		{"w", i18n.T("Relire une PR", "Review a PR"), len(m.projects) > 0},
 		{"t", i18n.T("Vue tableau / liste", "Board / list view"), true},
 		{"\\", i18n.T("Replier / afficher la liste des chantiers", "Fold / show the ticket list"), m.view == "" && !m.narrow()},
 		{"s", i18n.T("Réglages : projets, dépôts, clés, trackers", "Settings: projects, repositories, keys, trackers"), true},
@@ -548,6 +549,7 @@ func helpSections() []helpSection {
 			{"f", i18n.T("corriger la CI", "fix the CI")},
 			{"p", i18n.T("planifier", "plan")},
 			{"n", i18n.T("nouveau ticket", "new ticket")},
+			{"w", i18n.T("relire la PR d'un autre", "review someone else's PR")},
 		}},
 		{i18n.T("Voir", "See"), [][2]string{
 			{"d", i18n.T("diff de la branche", "branch diff")},

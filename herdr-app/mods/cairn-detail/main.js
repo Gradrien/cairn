@@ -692,6 +692,7 @@ export default class CairnDetail extends View {
       }
     } else if (sec.tasks) kids.push(...sec.tasks.map((k) => this.task(`${sec.id}-${k.index}`, k, t)));
     else if (sec.id === "goal") kids.push(this.md("goal", sec.text, t));
+    else if (sec.id === "review" && sec.text) kids.push(this.md("review", sec.text, t));
     else if (sec.id === "how") {
       if (sec.text) {
         const intro = sec.text.split(/\n#+ /)[0];
@@ -970,6 +971,14 @@ export default class CairnDetail extends View {
     const fr = this.fr();
     if (!p) return [];
     const kids = [];
+    // Tickets to start, or someone else's pull requests to review.
+    kids.push(
+      h_flex()
+        .pt(12)
+        .gap(6)
+        .child(this.button("tab-tickets", fr ? "Tickets" : "Tickets", { primary: !p.reviews }, (cx) => this.askFor("-", cx, "pick-reviews", "--text", "off"), t))
+        .child(this.button("tab-reviews", fr ? "Relectures" : "Reviews", { primary: Boolean(p.reviews) }, (cx) => this.askFor("-", cx, "pick-reviews", "--text", "on"), t)),
+    );
     if (p.projects.length > 1)
       kids.push(
         h_flex()
@@ -978,6 +987,7 @@ export default class CairnDetail extends View {
           .flex_wrap()
           .children(p.projects.map((name, i) => this.button(`proj-${i}`, name, { primary: i === p.project }, (cx) => this.askFor("-", cx, "pick-project", "--index", String(i)), t))),
       );
+    if (p.reviews) return kids.concat(this.pickReviews(p, t));
     kids.push(
       div()
         .pt(12)
@@ -1019,6 +1029,50 @@ export default class CairnDetail extends View {
               .child(div().flex_1().min_w(0).child(this.inline(`issue-${i}-t`, is.title, t)))
               .child(div().flex_none().text_size(11).text_color(t.dim).child([is.priority, is.estimate].filter(Boolean).join(" · ")))
               .when(Boolean(is.url), (e) => e.child(this.link(`issue-${i}-url`, "↗", () => open(is.url), t, t.dim))),
+          ),
+        ),
+    );
+    return kids;
+  }
+
+  // The "Relectures" tab: the open PRs that are not yours, those that ask
+  // for your review first. A click starts a review chantier.
+  pickReviews(p, t) {
+    const fr = this.fr();
+    const kids = [
+      div()
+        .pt(12)
+        .text_size(12)
+        .text_color(t.muted)
+        .child(
+          fr
+            ? "PR ouvertes des autres, celles qui demandent ta review d'abord. Un clic lance la relecture : worktree sur le dernier commit, agent qui écrit un brouillon. Rien ne part sur GitHub avant ta validation."
+            : "Others' open PRs, those asking for your review first. A click starts the review: worktree on the last commit, an agent that writes a draft. Nothing goes to GitHub before you approve.",
+        ),
+    ];
+    if (p.error) kids.push(div().pt(10).text_size(12).text_color(t.ansi1).child(p.error));
+    if (p.loading) kids.push(div().pt(12).text_color(t.dim).child(fr ? "Chargement des PR…" : "Loading the PRs…"));
+    else if (!p.issues.length) kids.push(div().pt(12).text_color(t.dim).child(fr ? "Aucune PR à relire." : "No PR to review."));
+    kids.push(
+      v_flex()
+        .pt(8)
+        .gap(2)
+        .children(
+          p.issues.map((is, i) =>
+            h_flex()
+              .id(`pr-${i}`)
+              .px(8)
+              .py(6)
+              .gap(8)
+              .items_start()
+              .rounded(7)
+              .cursor_pointer()
+              .hover((s) => s.bg(t.hover))
+              .on_click((_e, cx) => this.askFor("-", cx, "pick-take", "--index", String(i)))
+              .child(div().flex_none().font_family(this.mono).text_size(12).text_color(t.accent).child(is.key))
+              .child(div().flex_1().min_w(0).child(this.inline(`pr-${i}-t`, is.title, t)))
+              .child(div().flex_none().text_size(11).text_color(t.dim).child(is.status ?? ""))
+              .when(Boolean(is.url), (e) => e.child(this.link(`pr-${i}-url`, "↗", () => open(is.url), t, t.dim))),
           ),
         ),
     );
@@ -1300,7 +1354,7 @@ export default class CairnDetail extends View {
       title = `PR #${d.comments?.number ?? ""} · ${d.title ?? ""}`;
       body = this.comments(d, t);
     } else if (view === "pick") {
-      title = fr ? "Nouveau ticket" : "New ticket";
+      title = d.pick?.reviews ? (fr ? "Relire une PR" : "Review a PR") : fr ? "Nouveau ticket" : "New ticket";
       body = this.pick(d, t);
     } else if (view === "settings") {
       title = fr ? "Réglages" : "Settings";

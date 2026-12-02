@@ -164,3 +164,46 @@ func TestForReview(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewKey(t *testing.T) {
+	if k := ReviewKey("YAK", 120, "louis/yak-912-mail-sync", "x"); k != "YAK-912" {
+		t.Fatalf("branch key %q", k)
+	}
+	if k := ReviewKey("YAK", 120, "louis/mail-sync", "YAK-77 : sync"); k != "YAK-77" {
+		t.Fatalf("title key %q", k)
+	}
+	if k := ReviewKey("YAK", 120, "louis/mail-sync", "sync"); k != "YAK-PR120" || !IsReviewKey(k) {
+		t.Fatalf("pr key %q", k)
+	}
+	if m := KeyRe("YAK").FindStringSubmatch("cairn-review/yak-pr120"); m == nil || m[1] != "yak-pr120" {
+		t.Fatalf("KeyRe on review branch: %v", m)
+	}
+	if IsReviewKey("YAK-912") {
+		t.Fatal("YAK-912 is a ticket")
+	}
+}
+
+// A review started from cairn is someone else's PR, whatever the tracker knows.
+func TestGatherReviewFromState(t *testing.T) {
+	dir := t.TempDir()
+	body := "---\nticket: YAK-PR120\nphase: review\nrelecture: https://github.com/o/r/pull/120\n---\n# YAK-PR120 · sync\n"
+	if err := os.WriteFile(filepath.Join(dir, "YAK-PR120.md"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := Gather(Input{ChantiersDir: dir, Sources: []Source{{Project: "yak", Key: "YAK", Repo: "/r",
+		Worktrees: []mux.Worktree{{Path: "/r-review-120", Branch: "cairn-review/yak-pr120", IsLinked: true}},
+		BranchPRs: map[string][]tracker.PullRequest{}}}})
+	if len(list) != 1 {
+		t.Fatalf("%d chantiers", len(list))
+	}
+	c := list[0]
+	if c.Key != "YAK-PR120" || !c.ForReview || c.Phase != Review || len(c.PRs) != 1 || c.PRs[0].Number != 120 {
+		t.Fatalf("%+v", c)
+	}
+	list, _ = Gather(Input{ChantiersDir: dir, Sources: []Source{{Project: "yak", Key: "YAK", Repo: "/r",
+		Worktrees: []mux.Worktree{{Path: "/r-review-120", Branch: "cairn-review/yak-pr120", IsLinked: true}}}},
+		GitHubPRs: map[string]string{"https://github.com/o/r/pull/120": "MERGED"}})
+	if list[0].Phase != Shipped {
+		t.Fatalf("merged PR: phase %v", list[0].Phase)
+	}
+}

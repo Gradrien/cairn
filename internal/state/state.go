@@ -8,6 +8,7 @@
 //	                                 pushes pass while HEAD is <commit>; without one, the
 //	                                 next push pins it)
 //	pr: autorisée                   (set by cairn: the agent may open the pull request)
+//	relecture: <PR URL>             (a review of someone else's PR; draft in <KEY>.review.md)
 //	---
 //	a short summary (objective, decisions) before the first "##" heading;
 //	tasks "- [ ]" todo, "- [~]" in progress, "- [x]" done;
@@ -55,6 +56,7 @@ type State struct {
 	Waiting     string
 	Push        string // "autorisé <commit>" once a human allowed pushing that commit
 	PR          string // "autorisée" once a human allowed opening the pull request
+	Relecture   string // URL of someone else's pull request this chantier reviews
 	Title       string // the first "# " heading, without its "KEY · " prefix
 	Tasks       []Task
 	SideEffects []Task
@@ -137,6 +139,8 @@ func Parse(path, text string) *State {
 			s.Push = v
 		case "pr":
 			s.PR = v
+		case "relecture", "review":
+			s.Relecture = v
 		}
 	}
 	s.parseBody()
@@ -405,6 +409,8 @@ func (s *State) Set(key, value string) {
 		s.Push = value
 	case "pr":
 		s.PR = value
+	case "relecture":
+		s.Relecture = value
 	}
 }
 
@@ -484,6 +490,23 @@ func New(path, key, title string) *State {
 		"(Le plan arrive : l'agent l'écrit ici.)\n")
 }
 
+// NewReview is the file of a chantier that reviews someone else's pull
+// request. A PR URL marks reviews started from the PR picker; manual test
+// plans can be created without one.
+func NewReview(path, key, title string, prURL ...string) *State {
+	meta, body := "", ""
+	if len(prURL) > 0 && prURL[0] != "" {
+		meta = "relecture: " + prURL[0] + "\n"
+		body = "\n(Relecture en cours : l'agent écrit son brouillon à côté.)"
+	}
+	return Parse(path, "---\nticket: "+key+"\nphase: review\n"+meta+"---\n# "+key+" · "+title+body+"\n")
+}
+
+// ReviewPath is where a review chantier's agent writes its draft review.
+func ReviewPath(dir, key string) string {
+	return filepath.Join(dir, strings.ToUpper(key)+".review.md")
+}
+
 // AddAsked writes a question and its answer under "### Questions posées" in
 // "## Comment ça marche", creating what is missing (the section goes before
 // "## Preuves", or at the end). Save writes it.
@@ -545,12 +568,6 @@ func (s *State) AddAsked(question, answer string) {
 	}
 	s.body = strings.Join(out, "\n")
 	s.HowItWorks = Parse(s.Path, s.String()).HowItWorks
-}
-
-// NewReview is the file of a chantier you review: someone else's pull
-// request, with no plan of yours, only what you check by hand.
-func NewReview(path, key, title string) *State {
-	return Parse(path, "---\nticket: "+key+"\nphase: review\n---\n# "+key+" · "+title+"\n")
 }
 
 // SetManual writes body as the "## Tester à la main" section, in place of
