@@ -491,10 +491,15 @@ func New(path, key, title string) *State {
 }
 
 // NewReview is the file of a chantier that reviews someone else's pull
-// request: its draft review is written next to it (ReviewPath).
-func NewReview(path, key, title, prURL string) *State {
-	return Parse(path, "---\nticket: "+key+"\nphase: review\nrelecture: "+prURL+"\n---\n# "+key+" · "+title+"\n\n"+
-		"(Relecture en cours : l'agent écrit son brouillon à côté.)\n")
+// request. A PR URL marks reviews started from the PR picker; manual test
+// plans can be created without one.
+func NewReview(path, key, title string, prURL ...string) *State {
+	meta, body := "", ""
+	if len(prURL) > 0 && prURL[0] != "" {
+		meta = "relecture: " + prURL[0] + "\n"
+		body = "\n(Relecture en cours : l'agent écrit son brouillon à côté.)"
+	}
+	return Parse(path, "---\nticket: "+key+"\nphase: review\n"+meta+"---\n# "+key+" · "+title+body+"\n")
 }
 
 // ReviewPath is where a review chantier's agent writes its draft review.
@@ -563,4 +568,66 @@ func (s *State) AddAsked(question, answer string) {
 	}
 	s.body = strings.Join(out, "\n")
 	s.HowItWorks = Parse(s.Path, s.String()).HowItWorks
+}
+
+// SetManual writes body as the "## Tester à la main" section, in place of
+// the one there, or before "## Preuves" (else at the end). Save writes it.
+func (s *State) SetManual(body string) {
+	lines := strings.Split(strings.TrimRight(s.body, "\n"), "\n")
+	start, end := -1, len(lines)
+	for i, l := range lines {
+		switch {
+		case start < 0 && strings.HasPrefix(l, "## ") && testHd.MatchString(l):
+			start = i
+		case start >= 0 && i > start && h12Re.MatchString(l):
+			end = i
+		}
+		if start >= 0 && end < len(lines) {
+			break
+		}
+	}
+	block := append([]string{"## Tester à la main", ""}, strings.Split(strings.TrimSpace(body), "\n")...)
+	if start < 0 {
+		start, end = len(lines), len(lines)
+		for i, l := range lines {
+			if strings.HasPrefix(l, "## ") && proofHd.MatchString(l) {
+				start, end = i, i
+				break
+			}
+		}
+		for start > 0 && strings.TrimSpace(lines[start-1]) == "" {
+			start--
+		}
+		block = append([]string{""}, block...)
+	}
+	if end < len(lines) {
+		block = append(block, "")
+	}
+	out := append(append(append([]string{}, lines[:start]...), block...), lines[end:]...)
+	s.reparse(strings.Join(out, "\n") + "\n")
+}
+
+// NoteManual writes note under manual step i, as what the human saw when
+// it failed: a reviewer keeps it for the review. Save writes it.
+func (s *State) NoteManual(i int, note string) bool {
+	if i < 0 || i >= len(s.manualAt) || strings.TrimSpace(note) == "" {
+		return false
+	}
+	lines := strings.Split(s.body, "\n")
+	n := s.manualAt[i]
+	if n >= len(lines) {
+		return false
+	}
+	indent := lines[n][:len(lines[n])-len(strings.TrimLeft(lines[n], " \t"))]
+	line := indent + "  - ✗ " + strings.Join(strings.Fields(note), " ")
+	out := append(append(append([]string{}, lines[:n+1]...), line), lines[n+1:]...)
+	s.reparse(strings.Join(out, "\n"))
+	return true
+}
+
+// reparse replaces s with body parsed, keeping the frontmatter and the date.
+func (s *State) reparse(body string) {
+	at := s.UpdatedAt
+	*s = *Parse(s.Path, "---\n"+strings.Join(s.front, "\n")+"\n---\n"+body)
+	s.UpdatedAt = at
 }

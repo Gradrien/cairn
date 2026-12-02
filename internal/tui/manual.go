@@ -94,9 +94,13 @@ func (m Model) manualBox(w int) []string {
 	if m.manualText == "" {
 		text = sKey.Render("▏") + sDim.Render(i18n.T("ex. : rien ne se télécharge, la colonne Modèle est vide", "e.g. nothing downloads, the Model column is empty"))
 	}
-	content := []string{sMuted.Render(i18n.T("↳ ce que tu vois à la place, envoyé à l'agent", "↳ what you see instead, sent to the agent"))}
+	head, send := i18n.T("↳ ce que tu vois à la place, envoyé à l'agent", "↳ what you see instead, sent to the agent"), i18n.T(" envoyer à l'agent   ", " send to the agent   ")
+	if c := m.selected(); c != nil && c.ForReview {
+		head, send = i18n.T("↳ ce que tu vois à la place, noté sous l'étape", "↳ what you see instead, noted under the step"), i18n.T(" noter   ", " note   ")
+	}
+	content := []string{sMuted.Render(head)}
 	content = append(content, wrap(text, inner, "")...)
-	content = append(content, sKey.Render("↵")+sMuted.Render(i18n.T(" envoyer à l'agent   ", " send to the agent   "))+sKey.Render("esc")+sMuted.Render(i18n.T(" annuler", " cancel")))
+	content = append(content, sKey.Render("↵")+sMuted.Render(send)+sKey.Render("esc")+sMuted.Render(i18n.T(" annuler", " cancel")))
 	box := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(danger).Padding(0, 1).Width(inner + 2).
 		Render(strings.Join(content, "\n"))
 	out := strings.Split(box, "\n")
@@ -141,6 +145,10 @@ func (m Model) sendManualReport() (tea.Model, tea.Cmd) {
 	if n < 0 {
 		m.manualSel, m.manualAsk, m.manualText = "", false, ""
 		return m, nil
+	}
+	if c.ForReview {
+		m.manualSel, m.manualAsk, m.manualText = "", false, ""
+		return m.noteReviewStep(c, n, seen)
 	}
 	pane := agentPane(c)
 	if pane == "" {

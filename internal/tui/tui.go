@@ -597,6 +597,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tickIssues:
 		return m, m.loadIssues()
 
+	case reviewTestsMsg:
+		delete(m.answered, reviewDraftKey(msg.key))
+		return m.Update(msg.done)
+
 	case doneMsg:
 		m.busy = ""
 		m.say(msg.text, msg.err)
@@ -798,6 +802,8 @@ func (m Model) mainKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.updateKey()
 	case "h":
 		return m.testKey()
+	case "m":
+		return m.listReviewTests()
 	}
 	return m, nil
 }
@@ -1019,6 +1025,8 @@ func (m Model) detailClick(target string) (tea.Model, tea.Cmd) {
 		var i, j int
 		fmt.Sscanf(arg, "%d:%d", &i, &j)
 		return m.clickOption(i, j)
+	case "reviewtests":
+		return m.listReviewTests()
 	case "manual", "manual-ok", "manual-ko":
 		var i int
 		fmt.Sscan(arg, &i)

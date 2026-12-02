@@ -142,6 +142,15 @@ func (m Model) cardFor(c *chantier.Chantier) *card {
 		return &card{color: warn, title: fmt.Sprintf(i18n.T("⚠ Changements demandés sur la PR #%d", "⚠ Changes requested on PR #%d"), c.OpenPR().Number),
 			sub:     i18n.T("Dans les commentaires, [→ agent] envoie un retour à l'agent.", "In the comments, [→ agent] sends feedback to the agent."),
 			primary: true, actions: []button{comments, agent}}
+	case c.ForReview && c.OpenPR() != nil && (s == nil || len(s.ManualSteps) == 0):
+		sub := i18n.T("Tu n'as pas écrit cette PR : un agent à part la lit et liste les tests à faire à la main, que tu coches ici.",
+			"You did not write this PR: an agent of its own reads it and lists the tests to do by hand, which you tick here.")
+		if _, drafting := m.answered[reviewDraftKey(c.Key)]; drafting {
+			sub = i18n.T("Un agent à part lit la PR et écrit les tests : ils s'affichent ici dans une à deux minutes.",
+				"An agent of its own reads the PR and writes the tests: they show here in a minute or two.")
+		}
+		return &card{color: accent, title: i18n.T("› À relire : quoi tester à la main ?", "› To review: what to test by hand?"), sub: sub,
+			actions: []button{m.reviewTestsButton(c), comments, {"d", i18n.T("Relire le diff", "Review the diff"), hasWT}}}
 	case prOK:
 		checks, ready := m.readiness(c)
 		var ok, missing []string
@@ -616,7 +625,7 @@ func (m Model) secSide(b *detailBuilder, c *chantier.Chantier) {
 		return
 	}
 	if len(s.SideEffects) == 0 {
-		if c.Phase >= chantier.Build {
+		if c.Phase >= chantier.Build && !c.ForReview {
 			b.add("", sWarn.Render(i18n.T("Effets de bord : aucun recensé dans le plan", "Side effects: none listed in the plan")))
 		}
 		return
@@ -651,6 +660,11 @@ func (m Model) secSide(b *detailBuilder, c *chantier.Chantier) {
 // up, then each step with what to check. A click ticks a step in the plan.
 func (m Model) secManual(b *detailBuilder, c *chantier.Chantier) {
 	s := c.State
+	if (s == nil || len(s.ManualSteps) == 0 && len(s.ManualSetup) == 0) && m.reviewTestsButton(c).enabled {
+		b.section(i18n.T("Tester à la main", "Manual test"), "", "")
+		b.addT("reviewtests", "  "+sImg.Render(i18n.T("› Lister les tests à faire pour cette relecture", "› List the tests to do for this review"))+sMuted.Render(i18n.T("  (clic ou m)", "  (click or m)")))
+		return
+	}
 	if s == nil {
 		return
 	}
@@ -705,7 +719,11 @@ func (m Model) secManual(b *detailBuilder, c *chantier.Chantier) {
 			continue
 		}
 		b.addT(fmt.Sprintf("manual-ok:%d", i), "     "+sGood.Render(i18n.T("› ✓ ça marche", "› ✓ it works"))+sMuted.Render(i18n.T("  coché dans le plan", "  ticked in the plan")))
-		b.addT(fmt.Sprintf("manual-ko:%d", i), "     "+sErr.Render(i18n.T("› ✗ ça ne marche pas", "› ✗ it does not work"))+sMuted.Render(i18n.T("  dire à l'agent ce que tu vois", "  tell the agent what you see")))
+		ko := i18n.T("  dire à l'agent ce que tu vois", "  tell the agent what you see")
+		if c.ForReview {
+			ko = i18n.T("  noter ce que tu vois, pour ta relecture", "  note what you see, for your review")
+		}
+		b.addT(fmt.Sprintf("manual-ko:%d", i), "     "+sErr.Render(i18n.T("› ✗ ça ne marche pas", "› ✗ it does not work"))+sMuted.Render(ko))
 	}
 }
 
