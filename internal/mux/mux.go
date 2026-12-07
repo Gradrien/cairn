@@ -209,9 +209,14 @@ func ReportToken(workspaceID, value string) error {
 }
 
 // CreateWorktree makes a git worktree with its own workspace and returns the
-// workspace and its root pane.
+// workspace and its root pane. The main checkout's env and secrets files are
+// copied in, so the project starts there as it does in the main checkout.
 func CreateWorktree(repo, branch, base, path, label string) (workspaceID, paneID string, err error) {
-	return current().CreateWorktree(repo, branch, base, path, label)
+	workspaceID, paneID, err = current().CreateWorktree(repo, branch, base, path, label)
+	if err == nil {
+		_, _ = CopySecrets(repo, path)
+	}
+	return workspaceID, paneID, err
 }
 
 // StartAgent starts an agent of kind in the pane; args go to the agent itself
