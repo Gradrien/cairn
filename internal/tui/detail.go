@@ -454,7 +454,7 @@ func (m Model) sectionOrder(c *chantier.Chantier) []string {
 	_, prOpen := m.prs[c.Key]
 	prOpen = prOpen && c.OpenPR() != nil
 	if s != nil && s.Relecture != "" {
-		return []string{"review", "pr", "code"}
+		return []string{"review", "manual", "pr", "code"}
 	}
 	switch {
 	case s != nil && (isPushWait(s.Waiting) || isPRWait(s.Waiting)):

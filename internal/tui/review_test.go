@@ -133,3 +133,16 @@ func TestIsReviewWait(t *testing.T) {
 		t.Fatal("isReviewWait")
 	}
 }
+
+// A review in progress (relecture set) still shows the manual tests.
+func TestRelectureKeepsManualSection(t *testing.T) {
+	m := Model{}
+	c := &chantier.Chantier{Key: "YAK-845", Phase: chantier.Review, State: &state.State{Relecture: "https://github.com/o/r/pull/1"}}
+	order := m.sectionOrder(c)
+	for _, id := range order {
+		if id == "manual" {
+			return
+		}
+	}
+	t.Fatalf("no manual section in %v", order)
+}
