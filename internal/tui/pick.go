@@ -274,6 +274,7 @@ func (m Model) startTicket(p *project, is tracker.Issue) (tea.Model, tea.Cmd) {
 	}
 	var assign tea.Cmd
 	if !is.Assigned && p.tr != nil {
+		is.Assigned, is.Mine = true, true // yours from now on, even with a PR someone else opened
 		tr := p.tr
 		assign = func() tea.Msg {
 			if err := tr.Take(key); err != nil {

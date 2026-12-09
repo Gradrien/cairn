@@ -59,7 +59,8 @@ type linearIssue struct {
 	PriorityLabel string   `json:"priorityLabel"`
 	Estimate      *float64 `json:"estimate"`
 	Assignee      *struct {
-		ID string `json:"id"`
+		ID   string `json:"id"`
+		IsMe bool   `json:"isMe"`
 	} `json:"assignee"`
 	State struct {
 		Name string `json:"name"`
@@ -70,12 +71,12 @@ type linearIssue struct {
 	} `json:"cycle"`
 }
 
-const linearFields = `identifier title url priority priorityLabel estimate assignee { id } state { name type } cycle { number }`
+const linearFields = `identifier title url priority priorityLabel estimate assignee { id isMe } state { name type } cycle { number }`
 
 func (is linearIssue) issue() Issue {
 	out := Issue{
 		ID: strings.ToUpper(is.Identifier), Title: is.Title, Status: is.State.Name, URL: is.URL,
-		PriorityValue: is.Priority, Assigned: is.Assignee != nil,
+		PriorityValue: is.Priority, Assigned: is.Assignee != nil, Mine: is.Assignee != nil && is.Assignee.IsMe,
 		Started: is.State.Type == "started" || is.State.Type == "completed" || is.State.Type == "canceled",
 		Done:    is.State.Type == "completed",
 	}

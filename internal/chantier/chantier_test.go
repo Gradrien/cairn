@@ -207,3 +207,66 @@ func TestGatherReviewFromState(t *testing.T) {
 		t.Fatalf("merged PR: phase %v", list[0].Phase)
 	}
 }
+
+// A pull request closed without merging ships nothing: the ticket goes back
+// in progress. A merged one ships it.
+func TestClosedPRIsNotShipped(t *testing.T) {
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, "YAK-1.md"), []byte("---\nphase: review\n---\n"), 0o644)
+	closed := []tracker.PullRequest{{URL: "u1", Number: 1, State: "closed"}}
+	in := Input{ChantiersDir: dir, Sources: []Source{{Project: "yak", Key: "YAK", Repo: "/r/Yak",
+		Issues: []tracker.Issue{
+			{ID: "YAK-1", Title: "fermée", PullRequests: closed},
+			{ID: "YAK-2", Title: "fermée, sans plan", PullRequests: closed},
+			{ID: "YAK-3", Title: "mergée", PullRequests: []tracker.PullRequest{{URL: "u3", State: "closed"}, {URL: "u4", State: "merged"}}},
+		},
+		Worktrees: []mux.Worktree{{Branch: "adrien/yak-2-x", Path: "/r/Yak-2"}},
+	}}}
+	list, _ := Gather(in)
+	by := map[string]Phase{}
+	for _, c := range list {
+		by[c.Key] = c.Phase
+	}
+	if by["YAK-1"] != Build || by["YAK-2"] != Build || by["YAK-3"] != Shipped {
+		t.Fatalf("got %v", by)
+	}
+}
+
+// statut: set by hand wins over what cairn derives.
+func TestManualStatut(t *testing.T) {
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, "YAK-1.md"), []byte("---\nphase: build\nstatut: livré\n---\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "YAK-2.md"), []byte("---\nstatut: build\n---\n"), 0o644)
+	in := Input{ChantiersDir: dir, Sources: []Source{{Project: "yak", Key: "YAK", Repo: "/r/Yak",
+		Issues: []tracker.Issue{
+			{ID: "YAK-1", Title: "a"},
+			{ID: "YAK-2", Title: "b", PullRequests: []tracker.PullRequest{{URL: "u", State: "merged"}}},
+		},
+	}}}
+	list, _ := Gather(in)
+	for _, c := range list {
+		want := map[string]Phase{"YAK-1": Shipped, "YAK-2": Build}[c.Key]
+		if c.Phase != want || !c.Manual {
+			t.Fatalf("%s: %v manual=%v", c.Key, c.Phase, c.Manual)
+		}
+	}
+}
+
+// A pull request someone else opened (a bot) on a ticket assigned to you is
+// yours to carry on, not a review.
+func TestAssignedTicketIsNotAReview(t *testing.T) {
+	bot := []tracker.PullRequest{{URL: "https://github.com/o/r/pull/9", Number: 9, State: "open", Branch: "bauer/yak-5"}}
+	in := Input{ChantiersDir: t.TempDir(), Sources: []Source{{Project: "yak", Key: "YAK", Repo: "/r/Yak",
+		Issues: []tracker.Issue{
+			{ID: "YAK-5", Title: "à moi", Assigned: true, Mine: true, PullRequests: bot},
+			{ID: "YAK-6", Title: "à un autre", Assigned: true, PullRequests: []tracker.PullRequest{{URL: "https://github.com/o/r/pull/10", Number: 10, State: "open"}}},
+		},
+		BranchPRs: map[string][]tracker.PullRequest{},
+	}}}
+	list, _ := Gather(in)
+	for _, c := range list {
+		if want := c.Key == "YAK-6"; c.ForReview != want {
+			t.Fatalf("%s: ForReview=%v", c.Key, c.ForReview)
+		}
+	}
+}

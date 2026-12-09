@@ -57,6 +57,7 @@ type State struct {
 	Push        string // "autorisé <commit>" once a human allowed pushing that commit
 	PR          string // "autorisée" once a human allowed opening the pull request
 	Relecture   string // URL of someone else's pull request this chantier reviews
+	Statut      string // the phase a human set by hand ("build", "livré"…): it wins over what cairn derives
 	Title       string // the first "# " heading, without its "KEY · " prefix
 	Tasks       []Task
 	SideEffects []Task
@@ -141,6 +142,8 @@ func Parse(path, text string) *State {
 			s.PR = v
 		case "relecture", "review":
 			s.Relecture = v
+		case "statut", "status":
+			s.Statut = strings.ToLower(v)
 		}
 	}
 	s.parseBody()
@@ -411,6 +414,8 @@ func (s *State) Set(key, value string) {
 		s.PR = value
 	case "relecture":
 		s.Relecture = value
+	case "statut":
+		s.Statut = value
 	}
 }
 

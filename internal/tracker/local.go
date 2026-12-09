@@ -38,7 +38,7 @@ func (l *Local) issue(path string) (Issue, bool) {
 		return Issue{}, false
 	}
 	key := strings.ToUpper(strings.TrimSuffix(filepath.Base(path), ".md"))
-	is := Issue{ID: key, Title: s.Title, Assigned: true, Started: s.Phase != todo && s.Phase != ""}
+	is := Issue{ID: key, Title: s.Title, Assigned: true, Mine: true, Started: s.Phase != todo && s.Phase != ""}
 	return is, true
 }
 
@@ -85,7 +85,7 @@ func (l *Local) Create(title string) (Issue, error) {
 	if err := s.Save(); err != nil {
 		return Issue{}, err
 	}
-	return Issue{ID: key, Title: title, Assigned: true}, nil
+	return Issue{ID: key, Title: title, Assigned: true, Mine: true}, nil
 }
 
 // next is one more than the highest number used, live or archived.

@@ -804,6 +804,8 @@ func (m Model) mainKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.testKey()
 	case "m":
 		return m.listReviewTests()
+	case "S":
+		return m.openStatut()
 	}
 	return m, nil
 }

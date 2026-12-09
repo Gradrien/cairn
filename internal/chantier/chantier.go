@@ -60,15 +60,21 @@ type Chantier struct {
 	State      *state.State
 	Agents     []mux.Agent
 	Phase      Phase
-	// ForReview is someone else's work you review: it has pull requests and
-	// none of them is yours. You do not ship it.
+	// ForReview is someone else's work you review: it has pull requests,
+	// none of them is yours and the ticket is not assigned to you. You do not
+	// ship it.
 	ForReview bool
+	// Manual is a phase set by hand (statut: in the chantier file).
+	Manual bool
 }
 
 // PhaseLabel is the phase shown on screen; a review says so.
 func (c *Chantier) PhaseLabel() string {
-	if c.ForReview && c.Phase != Shipped {
+	if c.ForReview && c.Phase != Shipped && !c.Manual {
 		return i18n.T("Relecture", "Reviewing")
+	}
+	if c.Manual {
+		return c.Phase.Label() + " ✎"
 	}
 	return c.Phase.Label()
 }
@@ -129,28 +135,61 @@ func (c *Chantier) Token() string {
 	return s
 }
 
+// ParsePhase reads a phase as written in a chantier file (plan, build,
+// review, livré…).
+func ParsePhase(s string) (Phase, bool) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "à planifier", "a planifier", "todo", "to plan":
+		return ToPlan, true
+	case "plan":
+		return Plan, true
+	case "build", "en cours":
+		return Build, true
+	case "review":
+		return Review, true
+	case "livré", "livre", "shipped", "done":
+		return Shipped, true
+	}
+	return 0, false
+}
+
+// Statut is how a phase is written in the statut: field.
+func (p Phase) Statut() string {
+	return map[Phase]string{ToPlan: "todo", Plan: "plan", Build: "build", Review: "review", Shipped: "livré"}[p]
+}
+
 func derivePhase(c *Chantier) Phase {
+	if c.State != nil {
+		if p, ok := ParsePhase(c.State.Statut); ok {
+			c.Manual = true
+			return p
+		}
+	}
 	if len(c.PRs) > 0 {
-		merged := true
+		// Shipped once a pull request is merged and none is left open: a
+		// pull request closed without merging ships nothing, the work goes on.
+		open, merged := false, false
 		for _, pr := range c.PRs {
-			if pr.State != "merged" && pr.State != "closed" {
-				merged = false
+			switch pr.State {
+			case "merged":
+				merged = true
+			case "closed":
+			default:
+				open = true
 			}
 		}
-		if merged || (c.Issue != nil && c.Issue.Done) {
+		if (merged && !open) || (c.Issue != nil && c.Issue.Done) {
 			return Shipped
 		}
 	}
 	if c.State != nil {
-		switch c.State.Phase {
-		case "plan":
-			return Plan
-		case "build":
-			return Build
-		case "review":
-			return Review
-		case "livré", "livre", "shipped", "done":
-			return Shipped
+		if p, ok := ParsePhase(c.State.Phase); ok && p != ToPlan {
+			// In review means a pull request is open: once every one is
+			// closed without merging, the ticket is back in progress.
+			if p == Review && len(c.PRs) > 0 && c.OpenPR() == nil {
+				return Build
+			}
+			return p
 		}
 	}
 	if c.OpenPR() != nil {
@@ -285,7 +324,9 @@ func Gather(in Input) ([]*Chantier, []mux.Agent) {
 				}
 			}
 			c.PRs = withGitHub(prs, in.GitHubPRs)
-			c.ForReview = src.BranchPRs != nil && len(c.PRs) > 0 && !anyPR(c.PRs, mine)
+			// A ticket assigned to you is yours to carry on, whoever opened
+			// its pull request (a bot often does).
+			c.ForReview = src.BranchPRs != nil && len(c.PRs) > 0 && !anyPR(c.PRs, mine) && (c.Issue == nil || !c.Issue.Mine)
 		}
 	}
 	for key, c := range byKey {

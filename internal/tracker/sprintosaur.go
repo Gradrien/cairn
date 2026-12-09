@@ -48,6 +48,9 @@ func (s *Sprintosaur) issue(is spIssue) Issue {
 		Started:      is.Status != "" && is.Status != "Backlog" && is.Status != "Todo",
 		PullRequests: is.PullRequests,
 	}
+	if is.Assignee != nil && s.assignee != "" {
+		out.Mine = strings.EqualFold(is.Assignee.ID, s.assignee) || strings.EqualFold(is.Assignee.Name, s.assignee)
+	}
 	if is.Priority != "No priority" {
 		out.Priority = is.Priority
 	}
@@ -164,7 +167,13 @@ func (s *Sprintosaur) cycle(assignee string) ([]Issue, error) {
 	return out, nil
 }
 
-func (s *Sprintosaur) Mine() ([]Issue, error) { return s.cycle(s.assignee) }
+func (s *Sprintosaur) Mine() ([]Issue, error) {
+	out, err := s.cycle(s.assignee)
+	for i := range out {
+		out[i].Mine = s.assignee != ""
+	}
+	return out, err
+}
 
 func (s *Sprintosaur) Free() ([]Issue, error) {
 	all, err := s.cycle("")
