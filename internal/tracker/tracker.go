@@ -27,7 +27,8 @@ type Issue struct {
 	Priority      string // "" when none
 	PriorityValue int    // 1 most urgent, 0 none
 	Estimate      string
-	Assigned      bool
+	Assigned      bool // someone has it
+	Mine          bool // you have it: its pull requests are yours to carry on, even opened by someone else (a bot)
 	Started       bool // in progress or further: Start leaves it as is
 	Done          bool // the tracker says the work is finished
 	Cycle         int  // 0 when the tracker has no cycle

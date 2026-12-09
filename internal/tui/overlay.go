@@ -103,6 +103,7 @@ func (m Model) paletteEntries() []palEntry {
 			return m, nil
 		}})
 	}
+	out = append(out, m.statutEntries()...)
 	// Shipped and put away: how each was built, from its archived plan.
 	live := map[string]bool{}
 	for _, c := range m.all {
@@ -544,6 +545,7 @@ func helpSections() []helpSection {
 			{"a", i18n.T("pousser le commit relu", "push the reviewed commit")},
 			{"P", i18n.T("ouvrir la PR", "open the PR")},
 			{"x", i18n.T("fermer un chantier livré, ou l'abandonner", "close a shipped ticket, or abandon one")},
+			{"S", i18n.T("changer le statut à la main", "set the status by hand")},
 			{"h", i18n.T("tester dans le dépôt principal", "test in the main checkout")},
 			{"m", i18n.T("relecture : lister les tests à faire à la main", "review: list the tests to do by hand")},
 			{"f", i18n.T("corriger la CI", "fix the CI")},
