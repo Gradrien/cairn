@@ -82,13 +82,13 @@ type Model struct {
 	all       []*chantier.Chantier // chantiers, shipped ones the list hides included
 	others    []mux.Agent
 	cursor    int
-	hoverItem int       // list item under the mouse, -1 for none
-	hoverBtn  int       // button under the mouse, -1 for none
+	hoverItem int // list item under the mouse, -1 for none
+	hoverBtn  int // button under the mouse, -1 for none
 	// still: the message being handled changed nothing on screen, so the
 	// last frame is drawn again as is (see frame).
 	still bool
 	frame *frame
-	sel       selection // text dragged over, to copy
+	sel   selection // text dragged over, to copy
 
 	// Code and PR progress of chantiers, read on demand for the selection.
 	gits     map[string]progress.Git
