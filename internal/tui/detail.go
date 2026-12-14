@@ -962,8 +962,8 @@ func (m Model) statusLines(w int) []string {
 // detailTop is the first line shown of a detail of n lines in h rows.
 func (m Model) detailTop(n, h int) int { return min(m.scroll, max(0, n-h)) }
 
-func (m Model) viewDetail(w, h int) string {
-	d := m.detailLayout(w)
+// detailView draws d, a detail already laid out at width w, in h rows.
+func (m Model) detailView(d detail, w, h int) string {
 	top := m.detailTop(len(d.lines), h)
 	lines := d.lines[top:]
 	if len(lines) > h {

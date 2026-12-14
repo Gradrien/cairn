@@ -84,6 +84,10 @@ type Model struct {
 	cursor    int
 	hoverItem int       // list item under the mouse, -1 for none
 	hoverBtn  int       // button under the mouse, -1 for none
+	// still: the message being handled changed nothing on screen, so the
+	// last frame is drawn again as is (see frame).
+	still bool
+	frame *frame
 	sel       selection // text dragged over, to copy
 
 	// Code and PR progress of chantiers, read on demand for the selection.
@@ -163,7 +167,7 @@ type Model struct {
 }
 
 func New(cfg config.Config) Model {
-	m := Model{cfg: cfg, inside: home.Inside(), hoverItem: -1, hoverBtn: -1, watch: newWatch(),
+	m := Model{cfg: cfg, inside: home.Inside(), hoverItem: -1, hoverBtn: -1, watch: newWatch(), frame: &frame{},
 		gits: map[string]progress.Git{}, prs: map[string]progress.PR{}, readAt: map[string]time.Time{}, reading: map[string]bool{}, usage: map[string]usage.Report{}, tokens: map[string]string{},
 		unfold: map[string]bool{}, answered: map[string]string{}, seen: loadSeen(seenPath())}
 	m.projects = newProjects(cfg)
@@ -337,12 +341,26 @@ type progressMsg struct {
 const progressEvery = 30 * time.Second
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	m.still = false
 	next, cmd := m.updateAll(msg)
 	nm := next.(Model)
 	if nm.engine {
 		nm.exportDetail()
 	}
+	if nm.frame != nil {
+		nm.frame.reuse = nm.still && nm.overlay == m.overlay && nm.view == m.view
+	}
+	nm.still = false
 	return nm, cmd
+}
+
+// frame is the last screen drawn. Bubble Tea asks for the view after every
+// message, and most messages (the focus tick ten times a second, a mouse
+// move that changes no hover) change nothing: drawing the detail again then
+// is what kept cairn busy. Shared by every copy of the model.
+type frame struct {
+	out   string
+	reuse bool
 }
 
 func (m Model) updateAll(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -585,6 +603,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if key := home.TakeFocus(); key != "" {
 			m.wantKey = key
 			cmds = append(cmds, m.rebuild())
+		} else {
+			m.still = true
 		}
 		if m.engine {
 			for _, r := range native.Take() {
@@ -890,7 +910,9 @@ func (m Model) mouse(ev tea.MouseMsg) (tea.Model, tea.Cmd) {
 	inList := m.showList() && ev.X < m.listW()
 	inDetail := m.showDetail() && ev.X >= m.detailX()
 	if ev.Action == tea.MouseActionMotion {
-		m.hoverItem, m.hoverBtn = m.hitTest(ev.X, ev.Y)
+		item, btn := m.hitTest(ev.X, ev.Y)
+		m.still = item == m.hoverItem && btn == m.hoverBtn && !m.sel.on
+		m.hoverItem, m.hoverBtn = item, btn
 		return m, nil
 	}
 	if m.busy != "" {
