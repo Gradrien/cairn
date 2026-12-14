@@ -495,6 +495,14 @@ func New(path, key, title string) *State {
 		"(Le plan arrive : l'agent l'écrit ici.)\n")
 }
 
+// NewFree is the file of a chantier whose agent works without a plan: the
+// human tells it what to do in its pane. The file is what keeps the push,
+// the PR and the merge the human's (cairn guard ignores a branch without one).
+func NewFree(path, key, title string) *State {
+	return Parse(path, "---\nticket: "+key+"\nphase: build\n---\n# "+key+" · "+title+"\n\n"+
+		"(Agent libre : pas de plan, il travaille sur ce que tu lui demandes dans son pane.)\n")
+}
+
 // NewReview is the file of a chantier that reviews someone else's pull
 // request. A PR URL marks reviews started from the PR picker; manual test
 // plans can be created without one.

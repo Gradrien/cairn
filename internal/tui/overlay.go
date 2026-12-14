@@ -87,16 +87,22 @@ func (m Model) paletteEntries() []palEntry {
 	for i, c := range m.chantiers {
 		i := i
 		need := m.needsYou(c)
-		for j, b := range m.chantierButtons(c) {
-			icon := sDim.Render("›")
-			if need && j == 0 {
-				icon = sWarn.Render("⚠")
+		first := "" // what it waits for
+		if cd := m.cardFor(c); need && cd != nil && len(cd.actions) > 0 {
+			first = cd.actions[0].key
+		}
+		for _, o := range objects {
+			for _, b := range m.objectButtons(c, o) {
+				icon := sDim.Render("›")
+				if b.key == first {
+					icon = sWarn.Render("⚠")
+				}
+				k := b.key
+				out = append(out, palEntry{icon, c.Key + " · " + o.tag() + " " + b.label, keyGlyph(k), func(m Model) (tea.Model, tea.Cmd) {
+					m.cursor, m.overlay = i, ""
+					return m.key(keyFor(k))
+				}})
 			}
-			k := b.key
-			out = append(out, palEntry{icon, c.Key + " · " + b.label, keyGlyph(k), func(m Model) (tea.Model, tea.Cmd) {
-				m.cursor, m.overlay = i, ""
-				return m.key(keyFor(k))
-			}})
 		}
 		out = append(out, palEntry{sDim.Render("#"), c.Key + " · " + c.Title(), i18n.T("ouvrir", "open"), func(m Model) (tea.Model, tea.Cmd) {
 			m.cursor, m.overlay, m.view = i, "", ""
@@ -104,6 +110,7 @@ func (m Model) paletteEntries() []palEntry {
 		}})
 	}
 	out = append(out, m.statutEntries()...)
+	out = append(out, m.launchEntries()...)
 	// Shipped and put away: how each was built, from its archived plan.
 	live := map[string]bool{}
 	for _, c := range m.all {
@@ -524,8 +531,26 @@ type helpSection struct {
 	keys  [][2]string // the key as written, what it does
 }
 
-// helpSections are the keys the help (?) lists, by what they are for.
+// helpSections are the keys the help (?) lists, by what they are for: how
+// to move, then what can be done on a chantier's ticket, agents and code
+// (the action table, so the help never misses one), then the rest.
 func helpSections() []helpSection {
+	secs := baseHelp()
+	acts := make([]helpSection, len(objects))
+	for _, o := range objects {
+		acts[o].title = o.title() + "  " + o.menuKey()
+	}
+	for _, a := range actions() {
+		k := a.key
+		if k == "enter" {
+			k = "↵"
+		}
+		acts[a.obj].keys = append(acts[a.obj].keys, [2]string{k, a.help()})
+	}
+	return append(secs[:1], append(acts, secs[1:]...)...)
+}
+
+func baseHelp() []helpSection {
 	return []helpSection{
 		{i18n.T("Naviguer", "Move"), [][2]string{
 			{"j k ↑↓", i18n.T("ticket précédent, suivant", "previous, next ticket")},
@@ -538,27 +563,10 @@ func helpSections() []helpSection {
 			{"/", i18n.T("filtrer la liste", "filter the list")},
 			{"ctrl+k", i18n.T("chercher ticket ou action", "search ticket or action")},
 		}},
-		{i18n.T("Agir", "Act"), [][2]string{
-			{"↵", i18n.T("aller à l'agent", "go to the agent")},
-			{"v", i18n.T("valider ce qui attend", "approve what waits")},
-			{"e", i18n.T("répondre aux questions", "answer the questions")},
-			{"a", i18n.T("pousser le commit relu", "push the reviewed commit")},
-			{"P", i18n.T("ouvrir la PR", "open the PR")},
-			{"x", i18n.T("fermer un chantier livré, ou l'abandonner", "close a shipped ticket, or abandon one")},
-			{"S", i18n.T("changer le statut à la main", "set the status by hand")},
-			{"h", i18n.T("tester dans le dépôt principal", "test in the main checkout")},
-			{"m", i18n.T("relecture : lister les tests à faire à la main", "review: list the tests to do by hand")},
-			{"f", i18n.T("corriger la CI", "fix the CI")},
-			{"p", i18n.T("planifier", "plan")},
+		{i18n.T("Voir", "See"), [][2]string{
+			{"ctrl+k", i18n.T("« livré » : comment marchent les tickets livrés", "\"shipped\": how shipped tickets work")},
 			{"n", i18n.T("nouveau ticket", "new ticket")},
 			{"w", i18n.T("relire la PR d'un autre", "review someone else's PR")},
-		}},
-		{i18n.T("Voir", "See"), [][2]string{
-			{"d", i18n.T("diff de la branche", "branch diff")},
-			{"c", i18n.T("commentaires de la PR", "PR comments")},
-			{"i", i18n.T("comment ça marche, poser une question", "how it works, ask a question")},
-			{"ctrl+k", i18n.T("« livré » : comment marchent les tickets livrés", "\"shipped\": how shipped tickets work")},
-			{"o", i18n.T("ticket dans son tracker", "ticket in its tracker")},
 			{"t", i18n.T("vue tableau", "board view")},
 			{"s", i18n.T("réglages et projets", "settings and projects")},
 			{"l", i18n.T("English / Français", "Français / English")},

@@ -25,7 +25,7 @@ func (m Model) openStatut() (tea.Model, tea.Cmd) {
 	if m.selected() == nil {
 		return m, nil
 	}
-	m.overlay, m.palQuery, m.palCursor = "palette", statutWord()+" ", 0
+	m.overlay, m.palQuery, m.palCursor = "palette", m.selected().Key+" "+statutWord()+" →", 0
 	return m, nil
 }
 
