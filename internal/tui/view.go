@@ -642,8 +642,9 @@ func (m Model) primaryFirst() bool {
 	return cd != nil && cd.primary
 }
 
-// mainButtons only lists what can be done for the selection, the expected
-// action first. Everything else is in ctrl+k and ?.
+// mainButtons are what the selection waits for (its card's actions), then
+// one menu per object: its ticket, its agents, its code and PR. Everything
+// else is in ctrl+k and ?.
 func (m Model) mainButtons() []button {
 	if m.selectedOther() != nil {
 		return []button{{"enter", i18n.T("Aller à l'agent", "Go to agent"), true}}
@@ -652,10 +653,24 @@ func (m Model) mainButtons() []button {
 	if c == nil {
 		return nil
 	}
-	return m.chantierButtons(c)
+	var bs []button
+	if cd := m.cardFor(c); cd != nil {
+		for _, b := range cd.actions {
+			if b.enabled {
+				bs = append(bs, b)
+			}
+		}
+	}
+	for _, o := range objects {
+		if len(m.objectButtons(c, o)) > 0 {
+			bs = append(bs, button{o.menuKey(), o.title() + " ▾", true})
+		}
+	}
+	return bs
 }
 
-// chantierButtons are the actions possible on c, the card's first.
+// chantierButtons are the actions possible on c, the card's first, then
+// the table's, object by object.
 func (m Model) chantierButtons(c *chantier.Chantier) []button {
 	var bs []button
 	seen := map[string]bool{}
@@ -670,30 +685,10 @@ func (m Model) chantierButtons(c *chantier.Chantier) []button {
 			push(b)
 		}
 	}
-	s := c.State
-	hasWT := c.Worktree != ""
-	push(button{"e", i18n.T("Répondre", "Answer"), s != nil && len(s.OpenQuestions()) > 0})
-	push(button{"enter", i18n.T("Aller à l'agent", "Go to agent"), len(c.Agents) > 0 || len(c.Workspaces) > 0})
-	push(button{"d", "Diff", hasWT})
-	push(m.testButton(c))
-	push(m.reviewTestsButton(c))
-	push(button{"p", i18n.T("Planifier", "Plan"), c.Issue != nil && (!hasWT || c.Main)})
-	push(button{"v", i18n.T("Valider", "Approve"), s != nil && s.Waiting != "" && !isPushWait(s.Waiting) && !isPRWait(s.Waiting)})
-	push(button{"a", i18n.T("Pousser", "Push"), m.canAllowPush(c)})
-	push(button{"P", i18n.T("Ouvrir la PR", "Open the PR"), s != nil && c.OpenPR() == nil && !s.PRAllowed() && c.Phase >= chantier.Build && c.Phase != chantier.Shipped})
-	push(button{"f", i18n.T("Corriger la CI", "Fix CI"), m.ciFailed(c)})
-	if m.heavy(c) || m.handoffAsked(c) {
-		push(m.handoffButton(c))
-	}
-	push(button{"c", i18n.T("Commentaires", "Comments"), len(c.PRs) > 0})
-	if plan, _ := m.planOf(c); plan != nil {
-		push(button{"i", howTitle(), plan.HowItWorks != "" || c.Phase >= chantier.Build})
-	}
-	push(button{"o", "Ticket", c.Issue != nil && c.Issue.URL != ""})
-	if abandonable(c) {
-		push(button{"x", i18n.T("Abandonner", "Abandon"), true})
-	} else {
-		push(button{"x", i18n.T("Fermer", "Close"), c.Phase == chantier.Shipped})
+	for _, o := range objects {
+		for _, b := range m.objectButtons(c, o) {
+			push(b)
+		}
 	}
 	return bs
 }

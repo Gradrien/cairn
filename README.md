@@ -58,6 +58,16 @@ type a title instead: cairn numbers it (`WEB-8`) and the plan starts. `tab` swit
 sized to the ticket. Plans always list their **side effects**: other callers, screens, data, emails. Each one must be
 checked off before the PR counts as ready.
 
+**Everything is a ticket, an agent, or code.** Whatever you want to do on a chantier is about one of three
+things, and each has its menu: **`T` Ticket** (approve, answer, status, tracker, close), **`A` Agent** (go to it,
+start one, plan, start afresh), **`C` Code & PR** (diff, test here, push, open the PR, fix the CI, comments). The
+footer shows what the chantier waits for, then the three menus; `?` lists every key, `ctrl+k` finds any action.
+
+**Start an agent whenever you want.** `g` starts an agent on the selected ticket, at any phase: **to plan** (as
+`p`), or **free**, with no plan: you tell it what to do in its pane. A ticket without a worktree gets one; a ticket
+that has one gets a new herdr workspace on it, next to the agents already there. A free agent still has its
+chantier file, so the push, the PR and the merge stay yours.
+
 **Approve with one click.** When the plan is ready, the chantier jumps to the top. A card at the top of its detail says
 what it waits for and since when, with the buttons that do it. Answer the open questions right under them (`› répondre`,
 or `e`): a question with options opens as a list, like the agent's own questions, with its recommendation marked;
@@ -286,9 +296,11 @@ review from the PR view.
 
 | Key | Button | Action |
 |---|---|---|
+| `T` `A` `C` | Ticket ▾ · Agent ▾ · Code & PR ▾ | what can be done on the selected chantier's ticket, agents, or code and PR |
+| `g` | Lancer un agent… | start an agent on the ticket, at any phase: to plan, or free (no plan) |
 | `enter` | Aller à l'agent | jump to the chantier's agent (the one waiting first) |
 | `d` | Diff | the branch's diff (`<base>...HEAD`): browsediff, `git diff`, or the project's `diff` command |
-| `p` | Planifier | create worktree and workspace, start Claude, ask for the plan |
+| `p` | Planifier | start an agent that writes the plan (creating the worktree and workspace if the ticket has none) |
 | `n` | Nouveau ticket | start a ticket outside your list: type its number or pick an unassigned one; without a tracker, type its title (`tab`: other project) |
 | `v` | Valider | approve what is waiting (plan approved → Build) |
 | `e` | Répondre | answer the plan's open questions; the answer goes to the agent |

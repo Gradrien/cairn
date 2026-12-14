@@ -227,7 +227,7 @@ func TestFilterAndPalette(t *testing.T) {
 
 	m = press(t, m, "ctrl+k", "8", "0", "0", "space", "p", "o", "u", "s", "s")
 	found := m.paletteFound()
-	if len(found) == 0 || !strings.Contains(found[0].label, "YAK-800 · Pousser") {
+	if len(found) == 0 || !strings.Contains(found[0].label, "YAK-800 · [pr] Pousser") {
 		t.Fatalf("palette found %v", found)
 	}
 	next, _ := found[0].run(m)
@@ -446,8 +446,8 @@ func TestAbandonAsksFirst(t *testing.T) {
 	m.chantiers = append(m.chantiers, c)
 	m.all = m.chantiers
 	m.cursor = len(m.chantiers) - 1
-	if text := strings.Join(screen(m), "\n"); !strings.Contains(text, "x Abandonner") {
-		t.Errorf("detail misses the abandon button:\n%s", text)
+	if !hasButton(m.objectButtons(c, objTicket), "x", "Abandonner") {
+		t.Errorf("the Ticket menu misses Abandonner: %v", m.objectButtons(c, objTicket))
 	}
 	m = press(t, m, "x")
 	next, _ := m.Update(closeRiskMsg{key: "YAK-772", risk: closeRisk{unpushed: 1}})
@@ -491,4 +491,13 @@ func TestReviewsKeepApart(t *testing.T) {
 			t.Error("a review must leave the Review column")
 		}
 	}
+}
+
+func hasButton(bs []button, key, label string) bool {
+	for _, b := range bs {
+		if b.key == key && b.label == label && b.enabled {
+			return true
+		}
+	}
+	return false
 }

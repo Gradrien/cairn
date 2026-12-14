@@ -48,9 +48,8 @@ func lowerFirst(s string) string {
 
 func (m Model) cardFor(c *chantier.Chantier) *card {
 	s := c.State
-	hasWT := c.Worktree != ""
-	agent := button{"enter", i18n.T("Aller à l'agent", "Go to agent"), len(c.Agents) > 0 || len(c.Workspaces) > 0}
-	comments := button{"c", i18n.T("Commentaires", "Comments"), len(c.PRs) > 0}
+	agent, comments, diff := m.act(c, "enter"), m.act(c, "c"), m.act(c, "d")
+	reread := m.act(c, "d", i18n.T("Relire le diff", "Review the diff"))
 	pr, hasPR := m.prs[c.Key]
 	prOK := hasPR && pr.Err == "" && c.OpenPR() != nil
 	since := ""
@@ -68,7 +67,7 @@ func (m Model) cardFor(c *chantier.Chantier) *card {
 	if m.handoffReady(c) {
 		return &card{color: accent, title: i18n.T("Reprise écrite : un agent neuf peut prendre la suite", "Handoff written: a new agent can take over"),
 			sub:     i18n.T("L'agent a écrit où il en est sous « ## Reprise » et s'est arrêté. Le nouvel agent part du plan, de la reprise et de git, avec un contexte léger.", "The agent wrote where it stands under \"## Reprise\" and stopped. The new agent starts from the plan, the handoff and git, with a light context."),
-			actions: []button{m.handoffButton(c), agent, {"d", "Diff", hasWT}}, primary: true}
+			actions: []button{m.act(c, "R"), agent, diff}, primary: true}
 	}
 	switch {
 	case c.Phase == chantier.Shipped:
@@ -77,8 +76,8 @@ func (m Model) cardFor(c *chantier.Chantier) *card {
 			sub = fmt.Sprintf(i18n.T("Gardé (%s) : ferme-le quand tu as vérifié.", "Kept (%s): close it once you checked."), why)
 		}
 		return &card{color: good, title: "✓ " + i18n.T("Livré", "Shipped"), sub: sub, primary: true, actions: []button{
-			{"x", i18n.T("Fermer le chantier", "Close the ticket"), true},
-			{"d", i18n.T("Relire le diff", "Review the diff"), hasWT},
+			m.act(c, "x", i18n.T("Fermer le chantier", "Close the ticket")),
+			reread,
 			agent,
 		}}
 	case s != nil && (isPushWait(s.Waiting) || isPRWait(s.Waiting)):
@@ -95,23 +94,23 @@ func (m Model) cardFor(c *chantier.Chantier) *card {
 		if g, ok := m.gits[c.Key]; ok && g.Ahead > 0 {
 			sub = append(sub, plural(g.Ahead, i18n.T("commit prêt", "commit ready"), i18n.T("commits prêts", "commits ready")))
 		}
-		openPR := button{"P", i18n.T("Ouvrir la PR", "Open the PR"), c.OpenPR() == nil && !s.PRAllowed()}
+		openPR := m.act(c, "P")
 		if isPRWait(s.Waiting) {
 			return &card{color: warn, title: "⚠ " + i18n.T("À toi : ouvrir la PR", "Your call: open the PR"), since: since,
-				sub: strings.Join(sub, " · "), primary: true, actions: []button{openPR, {"d", i18n.T("Relire le diff", "Review the diff"), hasWT}, agent}}
+				sub: strings.Join(sub, " · "), primary: true, actions: []button{openPR, reread, agent}}
 		}
 		return &card{color: warn, title: "⚠ " + i18n.T("À toi : pousser", "Your call: push"), since: since,
 			sub: strings.Join(sub, " · "), primary: true, actions: []button{
-				{"a", i18n.T("Pousser", "Push"), true},
+				m.act(c, "a"),
 				openPR,
-				{"d", i18n.T("Relire le diff", "Review the diff"), hasWT},
+				reread,
 				agent,
 			}}
 	case s != nil && s.Relecture != "" && isReviewWait(s.Waiting):
 		d := parseDraft(draftOf(c))
 		return &card{color: warn, title: "⚠ " + i18n.T("À toi : relire le brouillon de relecture", "Your call: read the draft review"), since: since,
 			sub:     fmt.Sprintf(i18n.T("%s · %d commentaire(s) · Poster l'envoie sur la PR", "%s · %d comment(s) · Post sends it to the PR"), d.verdictLabel(), len(d.Comments)),
-			primary: true, actions: []button{{"v", i18n.T("Poster la review", "Post the review"), true}, {"d", "Diff", hasWT}, agent}}
+			primary: true, actions: []button{m.act(c, "v", i18n.T("Poster la review", "Post the review")), diff, agent}}
 	case s != nil && s.Waiting != "":
 		var sub []string
 		q := len(s.OpenQuestions())
@@ -126,9 +125,9 @@ func (m Model) cardFor(c *chantier.Chantier) *card {
 		}
 		return &card{color: warn, title: "⚠ " + i18n.T("À toi : ", "Your call: ") + lowerFirst(s.Waiting), since: since,
 			sub: strings.Join(sub, " · "), primary: true, actions: []button{
-				{"v", i18n.T("Valider", "Approve"), true},
-				{"e", i18n.T("Répondre aux questions", "Answer the questions"), q > 0},
-				{"d", "Diff", hasWT},
+				m.act(c, "v"),
+				m.act(c, "e"),
+				diff,
 				comments,
 			}}
 	case c.Waiting() != "":
@@ -137,7 +136,7 @@ func (m Model) cardFor(c *chantier.Chantier) *card {
 	case prOK && pr.Checks.Failed > 0:
 		return &card{color: danger, title: fmt.Sprintf(i18n.T("✗ La CI casse : %s en échec", "✗ CI is broken: %s failing"), plural(pr.Checks.Failed, "check", "checks")),
 			sub:     strings.Join(pr.Checks.FailedNames, " · ") + i18n.T(" · Corriger la CI envoie les logs en échec à l'agent", " · Fix CI sends the failing logs to the agent"),
-			primary: true, actions: []button{{"f", i18n.T("Corriger la CI", "Fix CI"), true}, comments, agent}}
+			primary: true, actions: []button{m.act(c, "f"), comments, agent}}
 	case prOK && pr.ReviewDecision == "CHANGES_REQUESTED":
 		return &card{color: warn, title: fmt.Sprintf(i18n.T("⚠ Changements demandés sur la PR #%d", "⚠ Changes requested on PR #%d"), c.OpenPR().Number),
 			sub:     i18n.T("Dans les commentaires, [→ agent] envoie un retour à l'agent.", "In the comments, [→ agent] sends feedback to the agent."),
@@ -150,7 +149,7 @@ func (m Model) cardFor(c *chantier.Chantier) *card {
 				"An agent of its own reads the PR and writes the tests: they show here in a minute or two.")
 		}
 		return &card{color: accent, title: i18n.T("› À relire : quoi tester à la main ?", "› To review: what to test by hand?"), sub: sub,
-			actions: []button{m.reviewTestsButton(c), comments, {"d", i18n.T("Relire le diff", "Review the diff"), hasWT}}}
+			actions: []button{m.act(c, "m"), comments, reread}}
 	case prOK:
 		checks, ready := m.readiness(c)
 		var ok, missing []string
@@ -173,8 +172,9 @@ func (m Model) cardFor(c *chantier.Chantier) *card {
 			actions: []button{comments}}
 	case c.Phase == chantier.ToPlan:
 		return &card{color: dim, title: i18n.T("› Pas encore commencé", "› Not started yet"),
-			sub:     mux.Words(i18n.T("Planifier crée le worktree et son espace herdr, lance Claude et lui demande un plan à la taille du ticket.", "Plan creates the worktree and its herdr workspace, starts Claude and asks it for a plan sized to the ticket.")),
-			primary: true, actions: []button{{"p", i18n.T("Planifier", "Plan"), c.Issue != nil}}}
+			sub: mux.Words(i18n.T("Planifier crée le worktree et son espace herdr, lance Claude et lui demande un plan à la taille du ticket. Un agent libre démarre pareil, sans plan : tu lui dis quoi faire.",
+				"Plan creates the worktree and its herdr workspace, starts Claude and asks it for a plan sized to the ticket. A free agent starts the same way, with no plan: you tell it what to do.")),
+			primary: true, actions: []button{m.act(c, "p"), m.act(c, "g")}}
 	case working:
 		sub := i18n.T("cairn remonte ce chantier en haut dès qu'il attend une décision.", "cairn moves this ticket to the top as soon as it waits for a decision.")
 		at := ""
@@ -182,7 +182,7 @@ func (m Model) cardFor(c *chantier.Chantier) *card {
 			at = fmt.Sprintf(i18n.T("tâche %d/%d", "task %d/%d"), min(len(s.Tasks), s.DoneCount()+1), len(s.Tasks))
 		}
 		return &card{color: line, title: i18n.T("◐ L'agent travaille : rien à faire pour toi", "◐ The agent is working: nothing for you to do"),
-			since: at, sub: sub, actions: []button{{"enter", i18n.T("Regarder l'agent", "Watch the agent"), true}}}
+			since: at, sub: sub, actions: []button{m.act(c, "enter", i18n.T("Regarder l'agent", "Watch the agent"))}}
 	case len(c.Agents) > 0 && c.Phase != chantier.Shipped:
 		return &card{color: line, title: i18n.T("○ L'agent est inactif et ne demande rien", "○ The agent is idle and asks for nothing"),
 			sub: i18n.T("Va voir où il en est, ou relance-le.", "See where it stands, or nudge it."), actions: []button{agent}}
