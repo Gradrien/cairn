@@ -112,7 +112,13 @@ func (m Model) View() string {
 	if m.width == 0 {
 		return ""
 	}
-	return m.framed(m.highlighted(m.screen()))
+	if m.frame == nil {
+		return m.framed(m.highlighted(m.screen()))
+	}
+	if !m.frame.reuse || m.frame.out == "" {
+		m.frame.out = m.framed(m.highlighted(m.screen()))
+	}
+	return m.frame.out
 }
 
 func (m Model) screen() string {
@@ -136,11 +142,14 @@ func (m Model) mainView() string {
 	var body string
 	switch {
 	case !m.single():
+		// The detail is laid out once: the pane and the scrollbar share it.
+		d := m.detailLayout(m.detailWidth())
 		left := m.viewList(m.listW(), bodyH)
-		right := m.viewDetail(m.detailWidth(), bodyH)
-		body = lipgloss.JoinHorizontal(lipgloss.Top, left, m.separator(bodyH, "  ", "  "), right)
+		right := m.detailView(d, m.detailWidth(), bodyH)
+		body = lipgloss.JoinHorizontal(lipgloss.Top, left, m.separator(&d, bodyH, "  ", "  "), right)
 	case m.detailFocus:
-		body = lipgloss.JoinHorizontal(lipgloss.Top, m.viewDetail(m.detailWidth(), bodyH), m.separator(bodyH, "  ", ""))
+		d := m.detailLayout(m.detailWidth())
+		body = lipgloss.JoinHorizontal(lipgloss.Top, m.detailView(d, m.detailWidth(), bodyH), m.separator(&d, bodyH, "  ", ""))
 	default:
 		body = m.viewList(m.width, bodyH)
 	}
@@ -265,10 +274,11 @@ func thumb(total, h, top int) (int, int) {
 
 // separator is the column between the panes; it doubles as the detail's
 // scrollbar, brighter when the detail has the focus.
-func (m Model) separator(h int, before, after string) string {
+// separator draws the bar between list and detail, its thumb placed from d,
+// the detail as laid out for this frame (nil: no detail shown).
+func (m Model) separator(d *detail, h int, before, after string) string {
 	var total, top int
-	if m.showDetail() {
-		d := m.detailLayout(m.detailWidth())
+	if d != nil && m.showDetail() {
 		total, top = len(d.lines), m.detailTop(len(d.lines), h)
 	}
 	start, n := thumb(total, h, top)
