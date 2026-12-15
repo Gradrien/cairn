@@ -149,7 +149,7 @@ func (m Model) cardFor(c *chantier.Chantier) *card {
 				"An agent of its own reads the PR and writes the tests: they show here in a minute or two.")
 		}
 		return &card{color: accent, title: i18n.T("› À relire : quoi tester à la main ?", "› To review: what to test by hand?"), sub: sub,
-			actions: []button{m.act(c, "m"), comments, reread}}
+			actions: []button{m.act(c, "m"), m.act(c, "g", i18n.T("Relire la PR…", "Review the PR…")), comments, reread}}
 	case prOK:
 		checks, ready := m.readiness(c)
 		var ok, missing []string

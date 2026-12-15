@@ -707,6 +707,7 @@ func (m Model) hints() []button {
 	}
 	hs := []button{
 		{"n", i18n.T("nouveau", "new"), len(m.projects) > 0},
+		{"w", i18n.T("relire une PR", "review a PR"), len(m.projects) > 0},
 		t,
 	}
 	if m.view == "" && !m.narrow() {

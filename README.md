@@ -64,7 +64,8 @@ start one, plan, start afresh), **`C` Code & PR** (diff, test here, push, open t
 footer shows what the chantier waits for, then the three menus; `?` lists every key, `ctrl+k` finds any action.
 
 **Start an agent whenever you want.** `g` starts an agent on the selected ticket, at any phase: **to plan** (as
-`p`), or **free**, with no plan: you tell it what to do in its pane. A ticket without a worktree gets one; a ticket
+`p`), **free**, with no plan: you tell it what to do in its pane, or, on someone else's PR, **to review it** (as `w`
+from the list of PRs to review). A ticket without a worktree gets one; a ticket
 that has one gets a new herdr workspace on it, next to the agents already there. A free agent still has its
 chantier file, so the push, the PR and the merge stay yours.
 
@@ -297,7 +298,8 @@ review from the PR view.
 | Key | Button | Action |
 |---|---|---|
 | `T` `A` `C` | Ticket ▾ · Agent ▾ · Code & PR ▾ | what can be done on the selected chantier's ticket, agents, or code and PR |
-| `g` | Lancer un agent… | start an agent on the ticket, at any phase: to plan, or free (no plan) |
+| `g` | Lancer un agent… | start an agent on the ticket, at any phase: to plan, free (no plan), or to review someone else's PR |
+| `w` | relire une PR | pick a PR of someone else to review: an agent reads it and writes a draft review you post |
 | `enter` | Aller à l'agent | jump to the chantier's agent (the one waiting first) |
 | `d` | Diff | the branch's diff (`<base>...HEAD`): browsediff, `git diff`, or the project's `diff` command |
 | `p` | Planifier | start an agent that writes the plan (creating the worktree and workspace if the ticket has none) |
