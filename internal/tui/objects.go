@@ -77,9 +77,9 @@ func actions() []action {
 			return button{"enter", i18n.T("Aller à l'agent", "Go to agent"), len(c.Agents) > 0 || len(c.Workspaces) > 0}
 		}, func(m Model) (tea.Model, tea.Cmd) { return m, m.goTo() }, func() string { return i18n.T("aller à l'agent", "go to the agent") }},
 		{objAgent, "g", func(m Model, c *chantier.Chantier) button {
-			return button{"g", i18n.T("Lancer un agent…", "Start an agent…"), m.cannotLaunch(c, launchFree) == "" || m.cannotLaunch(c, launchPlan) == ""}
+			return button{"g", i18n.T("Lancer un agent…", "Start an agent…"), m.canLaunchAny(c)}
 		}, Model.openLaunch, func() string {
-			return i18n.T("lancer un agent : planifier, ou libre (sans plan)", "start an agent: to plan, or free (no plan)")
+			return i18n.T("lancer un agent : relire la PR, planifier, ou libre (sans plan)", "start an agent: review the PR, plan, or free (no plan)")
 		}},
 		{objAgent, "p", func(m Model, c *chantier.Chantier) button {
 			return button{"p", i18n.T("Planifier", "Plan"), m.cannotLaunch(c, launchPlan) == ""}

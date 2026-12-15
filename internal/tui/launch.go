@@ -15,6 +15,7 @@ import (
 	"cairn/internal/journal"
 	"cairn/internal/mux"
 	"cairn/internal/state"
+	"cairn/internal/tracker"
 )
 
 // An agent on a ticket always starts the same way, whatever it is asked:
@@ -24,9 +25,10 @@ import (
 type launchKind int
 
 const (
-	launchPlan  launchKind = iota // write the plan with the cairn workflow, then stop
-	launchFree                    // nothing: you tell it what to do in its pane
-	launchBuild                   // build the approved plan
+	launchPlan   launchKind = iota // write the plan with the cairn workflow, then stop
+	launchFree                     // nothing: you tell it what to do in its pane
+	launchBuild                    // build the approved plan
+	launchReview                   // review someone else's PR: a draft review you post
 )
 
 func (k launchKind) label() string {
@@ -35,6 +37,8 @@ func (k launchKind) label() string {
 		return i18n.T("Planifier", "Plan")
 	case launchFree:
 		return i18n.T("Agent libre", "Free agent")
+	case launchReview:
+		return i18n.T("Relire la PR", "Review the PR")
 	}
 	return i18n.T("Construire le plan validé", "Build the approved plan")
 }
@@ -45,6 +49,8 @@ func (k launchKind) about() string {
 		return i18n.T("écrit le plan, puis attend ta validation", "writes the plan, then waits for your approval")
 	case launchFree:
 		return i18n.T("sans plan : tu lui dis quoi faire dans son pane", "no plan: you tell it what to do in its pane")
+	case launchReview:
+		return i18n.T("lit la PR et écrit un brouillon de relecture, que tu postes", "reads the PR and writes a draft review, which you post")
 	}
 	return i18n.T("reprend le plan validé", "takes up the approved plan")
 }
@@ -68,7 +74,7 @@ func (m Model) launchEntries() []palEntry {
 		return nil
 	}
 	var out []palEntry
-	for _, k := range []launchKind{launchPlan, launchFree} {
+	for _, k := range launchKinds {
 		k := k
 		if m.cannotLaunch(c, k) != "" {
 			continue
@@ -82,6 +88,19 @@ func (m Model) launchEntries() []palEntry {
 	return out
 }
 
+// launchKinds are what g offers, in its order.
+var launchKinds = []launchKind{launchReview, launchPlan, launchFree}
+
+// canLaunchAny: g has something to offer on c.
+func (m Model) canLaunchAny(c *chantier.Chantier) bool {
+	for _, k := range launchKinds {
+		if m.cannotLaunch(c, k) == "" {
+			return true
+		}
+	}
+	return false
+}
+
 // cannotLaunch says why an agent of kind cannot start on c, "" if it can.
 func (m Model) cannotLaunch(c *chantier.Chantier, k launchKind) string {
 	p := m.projectOf(c)
@@ -90,6 +109,15 @@ func (m Model) cannotLaunch(c *chantier.Chantier, k launchKind) string {
 		return "-"
 	case p == nil:
 		return i18n.T("ce ticket n'appartient à aucun projet suivi", "this ticket belongs to no followed project")
+	case k == launchReview:
+		switch {
+		case !c.ForReview || c.OpenPR() == nil:
+			return i18n.T("pas de PR d'un autre à relire", "no PR of someone else to review")
+		case c.Worktree != "" && !c.Main:
+			return i18n.T("la relecture a déjà son worktree : entrée pour y aller", "the review already has its worktree: enter to go there")
+		case c.State != nil && c.State.Relecture == "":
+			return i18n.T("c'est déjà un chantier à toi", "it is already a ticket of yours")
+		}
 	case k == launchPlan && c.Issue == nil:
 		return i18n.T("ticket introuvable dans le tracker du projet", "ticket not found in the project's tracker")
 	case c.Worktree == "" && c.Issue == nil:
@@ -109,6 +137,12 @@ func (m Model) launch(c *chantier.Chantier, k launchKind, text string) (tea.Mode
 		return m, nil
 	}
 	p := m.projectOf(c)
+	if k == launchReview {
+		// Its own worktree on the PR's last commit (forks included) and
+		// its own chantier file: the same path as w.
+		pr := c.OpenPR()
+		return m.startReview(p, tracker.ReviewPR{Number: pr.Number, Title: c.Title(), URL: pr.URL, Branch: pr.Branch})
+	}
 	if k == launchPlan && p.tr == nil {
 		m.say("", fmt.Errorf("%s : %s", c.Key, i18n.T("ticket introuvable dans le tracker du projet", "ticket not found in the project's tracker")))
 		return m, nil
