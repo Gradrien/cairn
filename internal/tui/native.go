@@ -687,10 +687,12 @@ func (m Model) runRequest(r native.Request) (Model, tea.Cmd) {
 	case "manual-ok":
 		next, cmd = m.manualClick("manual-ok", r.Index)
 	case "manual-ko":
+		// The window sends a failing step with what is seen, in one go.
 		next, cmd = m.manualClick("manual-ko", r.Index)
 		if mm := next.(Model); mm.manualAsk {
 			mm.manualText = r.Text
-			next, cmd = mm.sendManualReport()
+			next, _ = mm.keepManualNote()
+			next, cmd = next.(Model).sendManual([]int{r.Index})
 		}
 	case "comment":
 		next, cmd = m.sendComment(r.Index)

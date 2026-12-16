@@ -166,8 +166,10 @@ tickets can be asked too: it reads the main checkout.
 **Try it yourself.** When the change can be tried by hand, the agent writes a `## Tester à la main` section: what to
 start, then short steps, each an action and what you should see ("Click Export → a `freelances.csv` downloads, with a
 Model column"). The detail shows it before the push and in review. Click a step once you tried it: *ça marche* ticks it
-in the plan, *ça ne marche pas* opens a box for what you see instead, sent to the agent with the step, so it fixes the
-code (or the step). `h` puts the branch in your main checkout to run it there.
+in the plan, *ça ne marche pas* marks it failing and opens a box for what you see instead, and *note* keeps a remark on
+any step. Nothing reaches the agent until you say so: *envoyer cette étape* sends one step, *tout envoyer* sends every
+failing step and note in a single message once you are through, so it fixes the code (or the step). Notes not sent yet
+survive a restart. `h` puts the branch in your main checkout to run it there.
 
 ---
 
