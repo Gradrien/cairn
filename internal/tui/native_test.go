@@ -111,3 +111,46 @@ func TestNativeScreens(t *testing.T) {
 		t.Errorf("? exports the help: %+v", d.Overlay)
 	}
 }
+
+// The window works the manual test as the TUI does: verdicts and notes
+// stay drafts until sent, one step or all at once.
+func TestNativeManual(t *testing.T) {
+	t.Setenv("CAIRN_HOME", t.TempDir())
+	m := selectKey(t, fixture(t, 140, 40), "YAK-800")
+	c := m.selected()
+	plan := "---\nphase: build\n---\n# YAK-800\n\n## Tester à la main\n- [ ] Clique → ok\n- [ ] Ouvre → rempli\n"
+	if err := os.WriteFile(c.State.Path, []byte(plan), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c.State, _ = state.Load(c.State.Path)
+	run := func(r native.Request) {
+		t.Helper()
+		r.Key = "YAK-800"
+		m, _ = m.runRequest(r)
+	}
+	run(native.Request{Action: "manual-ko", Index: 1})
+	run(native.Request{Action: "manual-note", Index: 1, Text: "vide"})
+	run(native.Request{Action: "manual-note", Index: 0, Text: "lent"})
+	if m.manualAsk || m.manualSel != "" {
+		t.Error("the window has its own box: nothing stays open in the engine")
+	}
+	sec := m.nativeSection(c, "manual")
+	if sec.Pending != 2 || sec.Count != "0/2 · 1 ✗" || sec.Tasks[1].State != "ko" || sec.Tasks[1].Note != "vide" || !sec.Tasks[0].Pending || sec.Tasks[0].State != "todo" {
+		t.Fatalf("drafts: %+v", sec)
+	}
+	if len(m.answered) != 0 {
+		t.Fatal("nothing is sent before « envoyer »")
+	}
+	m, cmd := m.runRequest(native.Request{Key: "YAK-800", Action: "manual-sendall"})
+	if cmd == nil || len(m.manualPending(c)) != 0 {
+		t.Fatal("send all sends both")
+	}
+	if sec = m.nativeSection(c, "manual"); sec.Tasks[1].State != "reported" || sec.Tasks[1].Reported != "vide" || sec.Pending != 0 {
+		t.Errorf("sent: %+v", sec.Tasks)
+	}
+	run(native.Request{Action: "manual-ok", Index: 1})
+	run(native.Request{Action: "manual-reset", Index: 1})
+	if s, _ := state.Load(c.State.Path); s.ManualSteps[1].Done {
+		t.Error("reset unticks")
+	}
+}

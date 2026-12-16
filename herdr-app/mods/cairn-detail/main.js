@@ -55,7 +55,8 @@ export default class CairnDetail extends View {
     this.d = null;
     this.picked = {}; // question index → option index, before sending
     this.freeQ = null; // question answered in your own words
-    this.openStep = null; // manual step whose ✓ / ✗ are open
+    this.openStep = null; // manual step whose actions are open
+    this.noting = null; // manual step whose note box is open
     this.asking = false; // a question for an agent aside, in "how it works"
     this.typing = false;
     // Sections folded by their id, the same on every chantier, kept across restarts.
@@ -78,7 +79,7 @@ export default class CairnDetail extends View {
     this.boxes = {
       fr: {
         answer: box("Ta réponse, ou une question pour l'agent…"),
-        report: box("Ce que tu vois…"),
+        report: box("Ta note, gardée ici jusqu'à l'envoi…"),
         ask: box("Ta question sur ce ticket…"),
         search: box("Chercher un chantier, une action, une commande…"),
         pick: box("Numéro ou clé du ticket (123, YAK-123), ou titre"),
@@ -86,7 +87,7 @@ export default class CairnDetail extends View {
       },
       en: {
         answer: box("Your answer, or a question for the agent…"),
-        report: box("What you see…"),
+        report: box("Your note, kept here until you send it…"),
         ask: box("Your question about this ticket…"),
         search: box("Search a ticket, an action, a command…"),
         pick: box("Ticket number or key (123, YAK-123), or title"),
@@ -138,7 +139,7 @@ export default class CairnDetail extends View {
         const d = JSON.parse(text);
         if (d.key !== this.d?.key) {
           this.picked = {};
-          this.openStep = this.freeQ = null;
+          this.openStep = this.noting = this.freeQ = null;
         }
         if (d.view !== "how") this.asking = false;
         if (d.view !== "settings") this.editRow = null;
@@ -174,7 +175,7 @@ export default class CairnDetail extends View {
   openBox() {
     if (this.freeQ !== null) return this.box("answer");
     if (this.asking) return this.box("ask");
-    if (this.openStep !== null) return this.box("report");
+    if (this.noting !== null) return this.box("report");
     if (this.editRow !== null) return this.box("setting");
     return null;
   }
@@ -276,7 +277,7 @@ export default class CairnDetail extends View {
     if (view === "settings" && (k === "enter" || k === " ")) return;
     if (d.overlay && (k === "enter" || k === "esc" || d.overlay.buttons.some((b) => b.key === k))) return this.ask(cx, "overlay", k);
     if (k === "esc" && (this.freeQ !== null || this.asking || this.openStep !== null)) {
-      this.freeQ = this.openStep = null;
+      this.freeQ = this.openStep = this.noting = null;
       this.asking = false;
       cx.notify();
       return;
@@ -332,7 +333,7 @@ export default class CairnDetail extends View {
     }
     if (this.typing) {
       if (e.key === "escape") {
-        this.freeQ = this.openStep = this.editRow = null;
+        this.freeQ = this.noting = this.editRow = null;
         this.asking = false;
         this.handle.focus();
         cx.stop_propagation();
@@ -553,7 +554,7 @@ export default class CairnDetail extends View {
   }
 
   icon(state, t) {
-    const [glyph, color] = { done: ["✓", t.ansi2], doing: ["◐", t.working], reported: ["✗", t.ansi1] }[state] ?? ["○", t.dim];
+    const [glyph, color] = { done: ["✓", t.ansi2], doing: ["◐", t.working], ko: ["✗", t.ansi1], reported: ["↑", t.ansi1] }[state] ?? ["○", t.dim];
     return div().w(14).flex_none().text_color(color).child(glyph);
   }
 
@@ -571,13 +572,14 @@ export default class CairnDetail extends View {
       .when(Boolean(extra), (e) => e.child(extra));
   }
 
-  inputRow(id, box, t, send, cancel) {
+  inputRow(id, box, t, send, cancel, labels) {
     const fr = this.fr();
+    const [ok, no] = labels ?? (fr ? ["Envoyer", "Annuler"] : ["Send", "Cancel"]);
     return h_flex()
       .gap(6)
       .child(div().flex_1().min_w(0).h(28).px(8).flex().items_center().rounded(7).border_1().border_color(t.accent).child(Input.new(box).h_full().text_size(12)))
-      .child(this.button(`${id}-send`, fr ? "Envoyer" : "Send", { primary: true }, send, t))
-      .child(this.button(`${id}-cancel`, fr ? "Annuler" : "Cancel", {}, cancel, t));
+      .child(this.button(`${id}-send`, ok, { primary: true }, send, t))
+      .child(this.button(`${id}-cancel`, no, {}, cancel, t));
   }
 
   question(q, t) {
@@ -650,6 +652,98 @@ export default class CairnDetail extends View {
       );
   }
 
+  // manualStep draws a step of the manual test as the TUI does: its verdict
+  // (○ ✓ ✗ ↑) and number, its note not sent yet, and on a click its actions.
+  // Nothing reaches the agent but « envoyer » and « tout envoyer ».
+  manualStep(k, sec, t) {
+    const fr = this.fr();
+    const i = String(k.index);
+    const open = this.openStep === k.index;
+    const noting = this.noting === k.index;
+    const done = k.state === "done";
+    const ko = k.state === "ko";
+    const report = this.box("report");
+    const note = (cx) => {
+      this.noting = k.index;
+      report.set_value(k.note ?? "");
+      report.focus();
+      cx.notify();
+    };
+    const close = () => {
+      this.openStep = this.noting = null;
+      this.handle.focus();
+    };
+    const act = (id, label, tone, onClick) => this.button(`${id}-${i}`, label, { tone }, onClick, t);
+    const actions = h_flex()
+      .flex_wrap()
+      .gap(6)
+      .when(!done, (e) => e.child(act("ok", fr ? "✓ ça marche" : "✓ it works", "good", (cx) => {
+        close();
+        this.ask(cx, "manual-ok", "--index", i);
+      })))
+      .when(!ko, (e) => e.child(act("ko", fr ? "✗ ça ne marche pas" : "✗ it does not work", "danger", (cx) => {
+        this.ask(cx, "manual-ko", "--index", i);
+        note(cx);
+      })))
+      .when(done || ko, (e) => e.child(act("reset", fr ? "↺ pas encore testé" : "↺ not tested yet", "muted", (cx) => {
+        close();
+        this.ask(cx, "manual-reset", "--index", i);
+      })))
+      .child(act("note", k.note ? (fr ? "✎ modifier la note" : "✎ edit the note") : fr ? "✎ laisser une note" : "✎ leave a note", "warn", note))
+      .when(Boolean(k.pending), (e) =>
+        e.child(act("send", sec.review ? (fr ? "✎ noter sous l'étape" : "✎ note under the step") : fr ? "↑ envoyer cette étape" : "↑ send this step", "accent", (cx) => {
+          close();
+          this.ask(cx, "manual-send", "--index", i);
+        })),
+      );
+    const box = this.inputRow(`note-${i}`, report, t, (cx) => {
+      const text = report.value().trim();
+      this.noting = null;
+      this.handle.focus();
+      this.ask(cx, "manual-note", "--index", i, "--text", text);
+    }, (cx) => {
+      this.noting = null;
+      this.handle.focus();
+      cx.notify();
+    }, fr ? ["Garder la note", "Fermer"] : ["Keep the note", "Close"]);
+    return v_flex()
+      .id(`manual-${i}`)
+      .px(6)
+      .py(3)
+      .gap(4)
+      .rounded(6)
+      .when(open, (e) => e.bg(t.hover))
+      .child(
+        h_flex()
+          .id(`manual-${i}-head`)
+          .gap(6)
+          .items_start()
+          .cursor_pointer()
+          .on_click((_e, cx) => {
+            this.openStep = open ? null : k.index;
+            if (open) close();
+            cx.notify();
+          })
+          .child(this.icon(k.state, t))
+          .child(div().w(20).flex_none().font_family(this.mono).text_size(11.5).text_color(open ? t.accent : t.dim).child(`${k.index + 1}.`))
+          .child(div().flex_1().min_w(0).child(this.md(`manual-${i}-t`, k.text, t, done ? t.muted : t.foreground))),
+      )
+      .when((k.body ?? []).length > 0, (e) => e.child(this.items(`manual-${i}-b`, k.body, t, 40)))
+      .when(Boolean(k.note) && !noting, (e) =>
+        e.child(
+          h_flex()
+            .pl(40)
+            .gap(6)
+            .text_size(12)
+            .child(div().text_color(ko ? t.ansi1 : t.blocked).child("✎ " + k.note))
+            .child(div().text_color(t.dim).child(fr ? "· pas encore envoyée" : "· not sent yet")),
+        ),
+      )
+      .when(Boolean(k.reported) && !k.pending, (e) => e.child(div().pl(40).text_size(12).text_color(t.muted).child((fr ? "↳ envoyé à l'agent : " : "↳ sent to the agent: ") + k.reported)))
+      .when(open && !noting, (e) => e.child(div().pl(40).child(actions)))
+      .when(noting, (e) => e.child(div().pl(40).child(box)));
+  }
+
   section(sec, t) {
     const fr = this.fr();
     const kids = [];
@@ -657,37 +751,21 @@ export default class CairnDetail extends View {
     else if (sec.id === "side") kids.push(...(sec.tasks ?? []).map((k) => this.task(`side-${k.index}`, k, t, (cx) => this.ask(cx, "side", "--index", String(k.index)))));
     else if (sec.id === "manual") {
       kids.push(...(sec.setup ?? []).map((l, i) => h_flex().gap(6).child(div().w(14).text_color(t.dim).child("·")).child(div().flex_1().min_w(0).child(this.md(`setup-${i}`, l, t, t.muted)))));
-      for (const k of sec.tasks ?? []) {
-        const isOpen = this.openStep === k.index && k.state !== "done";
-        const report = this.box("report");
-        const extra = isOpen
-          ? v_flex()
-              .pl(20)
-              .gap(6)
-              .child(h_flex().child(this.button(`ok-${k.index}`, fr ? "✓ ça marche" : "✓ it works", { tone: "good" }, (cx) => this.ask(cx, "manual-ok", "--index", String(k.index)), t)))
-              .child(
-                this.inputRow(`ko-${k.index}`, report, t, (cx) => {
-                  const text = report.value().trim();
-                  if (!text) return;
-                  report.set_value("");
-                  this.openStep = null;
-                  this.handle.focus();
-                  this.ask(cx, "manual-ko", "--index", String(k.index), "--text", text);
-                }, (cx) => {
-                  this.openStep = null;
-                  this.handle.focus();
-                  cx.notify();
-                }),
-              )
-          : null;
+      for (const k of sec.tasks ?? []) kids.push(this.manualStep(k, sec, t));
+      if (sec.pending > 0) {
+        const [label, hint] = sec.review
+          ? [fr ? `✎ Tout noter sous les étapes (${sec.pending})` : `✎ Note it all under the steps (${sec.pending})`, fr ? "pour ta relecture" : "for your review"]
+          : [fr ? `↑ Tout envoyer à l'agent (${sec.pending})` : `↑ Send it all to the agent (${sec.pending})`, fr ? "un seul message, avec tes notes" : "one message, with your notes"];
         kids.push(
-          this.task(`manual-${k.index}`, k, t, (cx) => {
-            if (k.state === "done") return this.ask(cx, "manual-ok", "--index", String(k.index));
-            this.openStep = this.openStep === k.index ? null : k.index;
-            if (this.openStep !== null) this.write("report");
-            else this.handle.focus();
-            cx.notify();
-          }, extra),
+          h_flex()
+            .pt(4)
+            .gap(10)
+            .items_center()
+            .child(this.button("manual-sendall", label, { primary: true }, (cx) => {
+              this.openStep = this.noting = null;
+              this.ask(cx, "manual-sendall");
+            }, t))
+            .child(div().text_size(11.5).text_color(t.dim).child(hint)),
         );
       }
     } else if (sec.tasks) kids.push(...sec.tasks.map((k) => this.task(`${sec.id}-${k.index}`, k, t)));
