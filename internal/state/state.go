@@ -622,7 +622,11 @@ func (s *State) SetManual(body string) {
 
 // NoteManual writes note under manual step i, as what the human saw when
 // it failed: a reviewer keeps it for the review. Save writes it.
-func (s *State) NoteManual(i int, note string) bool {
+func (s *State) NoteManual(i int, note string) bool { return s.NoteManualAs(i, "✗", note) }
+
+// NoteManualAs writes note under manual step i, after mark: "✗" for what
+// failed, "✎" for a remark on a step. Save writes it.
+func (s *State) NoteManualAs(i int, mark, note string) bool {
 	if i < 0 || i >= len(s.manualAt) || strings.TrimSpace(note) == "" {
 		return false
 	}
@@ -632,7 +636,7 @@ func (s *State) NoteManual(i int, note string) bool {
 		return false
 	}
 	indent := lines[n][:len(lines[n])-len(strings.TrimLeft(lines[n], " \t"))]
-	line := indent + "  - ✗ " + strings.Join(strings.Fields(note), " ")
+	line := indent + "  - " + mark + " " + strings.Join(strings.Fields(note), " ")
 	out := append(append(append([]string{}, lines[:n+1]...), line), lines[n+1:]...)
 	s.reparse(strings.Join(out, "\n"))
 	return true

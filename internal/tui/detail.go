@@ -90,6 +90,9 @@ func (m Model) cardFor(c *chantier.Chantier) *card {
 		}
 		if n := len(s.ManualSteps); n > 0 {
 			sub = append(sub, fmt.Sprintf(i18n.T("test à la main %d/%d", "manual test %d/%d"), state.Count(s.ManualSteps, true), n))
+			if p := len(m.manualPending(c)); p > 0 {
+				sub = append(sub, fmt.Sprintf(i18n.T("%d retour(s) à envoyer", "%d report(s) to send"), p))
+			}
 		}
 		if g, ok := m.gits[c.Key]; ok && g.Ahead > 0 {
 			sub = append(sub, plural(g.Ahead, i18n.T("commit prêt", "commit ready"), i18n.T("commits prêts", "commits ready")))
@@ -675,6 +678,7 @@ func (m Model) secManual(b *detailBuilder, c *chantier.Chantier) {
 		return
 	}
 	done, n := state.Count(s.ManualSteps, true), len(s.ManualSteps)
+	pending := m.manualPending(c)
 	count, right := "", ""
 	if n > 0 {
 		st := sMuted
@@ -682,7 +686,16 @@ func (m Model) secManual(b *detailBuilder, c *chantier.Chantier) {
 			st = sGood
 		}
 		count = st.Render(fmt.Sprintf("%d/%d", done, n))
-		right = i18n.T("clic sur une étape une fois essayée", "click a step once tried")
+		ko := 0
+		for _, t := range s.ManualSteps {
+			if m.manual.get(manualKey(c.Key, t.Text)).KO && !t.Done {
+				ko++
+			}
+		}
+		if ko > 0 {
+			count += " " + sErr.Render(fmt.Sprintf("· %d ✗", ko))
+		}
+		right = i18n.T("clic sur une étape : ✓ ✗ ou note", "click a step: ✓ ✗ or note")
 	}
 	if st, ok := m.testOf(c); ok && st.Key == c.Key {
 		right = sGood.Render(fmt.Sprintf(i18n.T("en test dans %s", "under test in %s"), m.projectOf(c).cfg.Name))
@@ -693,37 +706,94 @@ func (m Model) secManual(b *detailBuilder, c *chantier.Chantier) {
 	for _, l := range s.ManualSetup {
 		b.add(hang("  "+sMuted.Render("·")+" ", md(l, sSoft), b.w)...)
 	}
+	if len(s.ManualSetup) > 0 && n > 0 {
+		b.add("")
+	}
+	send := i18n.T("envoyer à l'agent", "send to the agent")
+	if c.ForReview {
+		send = i18n.T("noter sous l'étape, pour ta relecture", "note under the step, for your review")
+	}
+	const in = "        " // under the step's text
 	for i, t := range s.ManualSteps {
 		id := manualKey(c.Key, t.Text)
-		icon := sDim.Render(fmt.Sprintf("%d.", i+1))
-		text := md(t.Text, lipgloss.NewStyle())
-		report, reported := m.answered[id]
+		d := m.manual.get(id)
+		ko := d.KO && !t.Done
+		sent, wasSent := m.answered[id]
+		target := fmt.Sprintf("manual:%d", i)
+		open := m.manualSel == id
+		icon, text := sDim.Render("○"), md(t.Text, lipgloss.NewStyle())
 		switch {
 		case t.Done:
-			icon, text = sGood.Render("✓ "), md(t.Text, sMuted)
-		case reported:
-			icon = sErr.Render("✗ ")
+			icon, text = sGood.Render("✓"), md(t.Text, sMuted)
+		case ko:
+			icon = sErr.Bold(true).Render("✗")
+		case wasSent:
+			icon = sErr.Render("↑")
 		}
-		b.addT(fmt.Sprintf("manual:%d", i), hang("  "+icon+" ", text, b.w)...)
+		num := sDim.Render(fmt.Sprintf("%2d.", i+1))
+		if open {
+			num = sKey.Render(fmt.Sprintf("%2d.", i+1))
+		}
+		start := len(b.lines)
+		b.addT(target, hang("  "+icon+" "+num+" ", text, b.w)...)
 		for _, it := range t.Body {
-			b.addT(fmt.Sprintf("manual:%d", i), bodyLines(it, "     ", b.w)...)
+			b.addT(target, bodyLines(it, in, b.w)...)
 		}
-		if reported && !t.Done {
-			b.add(hang("     "+sErr.Render(i18n.T("↳ signalé à l'agent : ", "↳ reported to the agent: ")), report, b.w)...)
+		if d.Note != "" && !(open && m.manualAsk) {
+			st := lipgloss.NewStyle().Foreground(warn)
+			if ko {
+				st = sErr
+			}
+			b.addT(fmt.Sprintf("manual-note:%d", i), hang(in+st.Render("✎ "), d.Note+sDim.Render(i18n.T("  · pas encore envoyée", "  · not sent yet")), b.w)...)
 		}
-		if m.manualSel != id || t.Done {
-			continue
+		if wasSent && !t.Done && !d.pending() {
+			b.add(hang(in+sMuted.Render(i18n.T("↳ envoyé à l'agent : ", "↳ sent to the agent: ")), sMuted.Render(sent), b.w)...)
 		}
-		if m.manualAsk {
-			b.add(m.manualBox(b.w)...)
-			continue
+		if open {
+			if m.manualAsk {
+				b.add(m.manualBox(b.w, ko)...)
+			} else {
+				m.manualActions(b, i, t.Done, ko, d, send)
+			}
 		}
-		b.addT(fmt.Sprintf("manual-ok:%d", i), "     "+sGood.Render(i18n.T("› ✓ ça marche", "› ✓ it works"))+sMuted.Render(i18n.T("  coché dans le plan", "  ticked in the plan")))
-		ko := i18n.T("  dire à l'agent ce que tu vois", "  tell the agent what you see")
+		if len(b.lines)-start > 1 && i < n-1 {
+			b.add("") // air after a step that takes more than a line
+		}
+	}
+	if len(pending) > 0 {
+		b.add("")
+		label := fmt.Sprintf(i18n.T("› ↑ tout envoyer à l'agent (%d)", "› ↑ send it all to the agent (%d)"), len(pending))
+		hint := i18n.T("  un seul message, avec tes notes", "  one message, with your notes")
 		if c.ForReview {
-			ko = i18n.T("  noter ce que tu vois, pour ta relecture", "  note what you see, for your review")
+			label = fmt.Sprintf(i18n.T("› ✎ tout noter sous les étapes (%d)", "› ✎ note it all under the steps (%d)"), len(pending))
+			hint = i18n.T("  pour ta relecture", "  for your review")
 		}
-		b.addT(fmt.Sprintf("manual-ko:%d", i), "     "+sErr.Render(i18n.T("› ✗ ça ne marche pas", "› ✗ it does not work"))+sMuted.Render(ko))
+		b.addT("manual-sendall", "  "+sKey.Render(label)+sMuted.Render(hint))
+	}
+}
+
+// manualActions draws what a click on a step offers, one per line.
+func (m Model) manualActions(b *detailBuilder, i int, done, ko bool, d manualDraft, send string) {
+	const in = "        "
+	act := func(kind string, st lipgloss.Style, label, hint string) {
+		b.addT(fmt.Sprintf("%s:%d", kind, i), in+st.Render("› "+label)+sMuted.Render("  "+hint))
+	}
+	if !done {
+		act("manual-ok", sGood, i18n.T("✓ ça marche", "✓ it works"), i18n.T("coché dans le plan", "ticked in the plan"))
+	}
+	if !ko {
+		act("manual-ko", sErr, i18n.T("✗ ça ne marche pas", "✗ it does not work"), i18n.T("gardé ici, avec ce que tu vois", "kept here, with what you see"))
+	}
+	if done || ko {
+		act("manual-reset", sMuted, i18n.T("↺ pas encore testé", "↺ not tested yet"), "")
+	}
+	note := i18n.T("✎ laisser une note", "✎ leave a note")
+	if d.Note != "" {
+		note = i18n.T("✎ modifier la note", "✎ edit the note")
+	}
+	act("manual-note", lipgloss.NewStyle().Foreground(warn), note, i18n.T("sans l'envoyer", "without sending it"))
+	if d.Note != "" || ko {
+		act("manual-send", sKey, i18n.T("↑ envoyer cette étape", "↑ send this step"), send)
 	}
 }
 

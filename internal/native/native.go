@@ -37,7 +37,12 @@ func lockFile() string    { return filepath.Join(cache(), "engine.lock") }
 //   - "overlay": Arg is a key of the open confirmation's buttons;
 //   - "answer": open question Index, with option Option, or Text in your words;
 //   - "side": tick or untick side effect Index;
-//   - "manual-ok" / "manual-ko": manual step Index works, or fails as Text says;
+//   - "manual-ok": manual step Index works (ticked in the plan);
+//   - "manual-ko": it does not, Text is what is seen ("" keeps the note there);
+//   - "manual-note": Text is a note on step Index ("" drops it); nothing is sent;
+//   - "manual-reset": step Index is not tested yet;
+//   - "manual-send" / "manual-sendall": send step Index, or every step with a
+//     verdict or a note, to the agent in one message;
 //   - "fold": unfold or fold section Arg ("tasks", "goal", "approach");
 //   - "comment": send entry Index of the PR conversation to the agent;
 //   - "ask": Text is a question about how the ticket is built, for an agent aside.

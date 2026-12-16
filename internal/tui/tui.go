@@ -129,8 +129,9 @@ type Model struct {
 	answerFree  bool              // typing an answer of your own
 	answered    map[string]string // answers sent, by answerKey
 	manualSel   string            // manual test step whose actions are open, by answerKey
-	manualAsk   bool              // typing what the selected step shows instead
+	manualAsk   bool              // typing a note on the selected step
 	manualText  string
+	manual      *manualStore // verdicts and notes on manual steps, not sent yet
 
 	seen        *seenStore // when you last looked at each chantier
 	lookedAt    time.Time  // since when the detail shows the selection
@@ -169,7 +170,7 @@ type Model struct {
 func New(cfg config.Config) Model {
 	m := Model{cfg: cfg, inside: home.Inside(), hoverItem: -1, hoverBtn: -1, watch: newWatch(), frame: &frame{},
 		gits: map[string]progress.Git{}, prs: map[string]progress.PR{}, readAt: map[string]time.Time{}, reading: map[string]bool{}, usage: map[string]usage.Report{}, tokens: map[string]string{},
-		unfold: map[string]bool{}, answered: map[string]string{}, seen: loadSeen(seenPath())}
+		unfold: map[string]bool{}, answered: map[string]string{}, seen: loadSeen(seenPath()), manual: loadManual(manualPath())}
 	m.projects = newProjects(cfg)
 	return m
 }
@@ -1041,7 +1042,7 @@ func (m Model) detailClick(target string) (tea.Model, tea.Cmd) {
 		return m.clickOption(i, j)
 	case "reviewtests":
 		return m.listReviewTests()
-	case "manual", "manual-ok", "manual-ko":
+	case "manual", "manual-ok", "manual-ko", "manual-reset", "manual-note", "manual-send", "manual-sendall":
 		var i int
 		fmt.Sscan(arg, &i)
 		return m.manualClick(kind, i)

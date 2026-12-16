@@ -79,7 +79,8 @@ func TestReviewManualTests(t *testing.T) {
 	nm, _ = nm.(Model).detailClick("manual-ko:1")
 	m = nm.(Model)
 	m.manualText = "le contact est revenu"
-	nm, _ = m.sendManualReport()
+	nm, _ = m.keepManualNote()
+	nm, _ = nm.(Model).detailClick("manual-send:1")
 	s, _ = state.Load(path)
 	if !strings.Contains(s.String(), "- [ ] Recharge la page → il n'est pas revenu\n  - ✗ le contact est revenu") {
 		t.Fatalf("note:\n%s", s.String())

@@ -70,9 +70,11 @@ type nativeItem struct {
 type nativeTask struct {
 	Index    int          `json:"index"`
 	Text     string       `json:"text"`
-	State    string       `json:"state"` // done, doing, todo; reported for a manual step that fails
+	State    string       `json:"state"` // done, doing, todo; for a manual step also ko (marked failing, not sent) and reported (sent)
 	Body     []nativeItem `json:"body,omitempty"`
-	Reported string       `json:"reported,omitempty"`
+	Reported string       `json:"reported,omitempty"` // what was sent to the agent
+	Note     string       `json:"note,omitempty"`     // a manual step's note, not sent yet
+	Pending  bool         `json:"pending,omitempty"`  // a manual step with a verdict or a note to send
 }
 
 type nativeOption struct {
@@ -138,6 +140,8 @@ type nativeSection struct {
 	PR        *nativePR        `json:"pr,omitempty"`
 	Code      *nativeCode      `json:"code,omitempty"`
 	Lines     []string         `json:"lines,omitempty"`
+	Pending   int              `json:"pending,omitempty"` // manual steps to send
+	Review    bool             `json:"review,omitempty"`  // sending notes them in the review's plan
 }
 
 type nativeOverlay struct {
@@ -415,13 +419,32 @@ func (m Model) nativeSection(c *chantier.Chantier, id string) *nativeSection {
 			if done == n {
 				sec.Tone = "good"
 			}
-			sec.Hint = i18n.T("clic sur une étape une fois essayée", "click a step once tried")
+			ko := 0
+			for _, t := range s.ManualSteps {
+				if m.manual.get(manualKey(c.Key, t.Text)).KO && !t.Done {
+					ko++
+				}
+			}
+			if ko > 0 {
+				sec.Count += fmt.Sprintf(" · %d ✗", ko)
+			}
+			sec.Hint = i18n.T("clic sur une étape : ✓ ✗ ou note", "click a step: ✓ ✗ or note")
 		}
 		for i := range sec.Tasks {
-			if r, ok := m.answered[manualKey(c.Key, sec.Tasks[i].Text)]; ok && sec.Tasks[i].State != "done" {
-				sec.Tasks[i].State, sec.Tasks[i].Reported = "reported", r
+			task := &sec.Tasks[i]
+			id := manualKey(c.Key, task.Text)
+			d := m.manual.get(id)
+			task.Note = d.Note
+			task.Pending = d.Note != "" || (d.KO && task.State != "done")
+			switch r, sent := m.answered[id]; {
+			case task.State == "done":
+			case d.KO:
+				task.State = "ko"
+			case sent:
+				task.State, task.Reported = "reported", r
 			}
 		}
+		sec.Pending, sec.Review = len(m.manualPending(c)), c.ForReview
 		return sec
 	case "goal":
 		if s == nil || len(s.Summary) == 0 {
@@ -684,13 +707,23 @@ func (m Model) runRequest(r native.Request) (Model, tea.Cmd) {
 		next, cmd = mm.sendAnswer()
 	case "side":
 		next, cmd = m.tickSide(r.Index)
-	case "manual-ok":
-		next, cmd = m.manualClick("manual-ok", r.Index)
-	case "manual-ko":
-		next, cmd = m.manualClick("manual-ko", r.Index)
-		if mm := next.(Model); mm.manualAsk {
+	case "manual-ok", "manual-reset", "manual-send", "manual-sendall":
+		next, cmd = m.manualClick(r.Action, r.Index)
+		mm := next.(Model)
+		mm.closeManual()
+		next = mm
+	case "manual-ko", "manual-note":
+		// As in the TUI: marked here, the note kept, nothing sent. The
+		// window has its own box: Text is the note, "" keeps the one there
+		// for manual-ko and drops it for manual-note.
+		next, cmd = m.manualClick(r.Action, r.Index)
+		mm := next.(Model)
+		if mm.manualAsk && (r.Text != "" || r.Action == "manual-note") {
 			mm.manualText = r.Text
-			next, cmd = mm.sendManualReport()
+			next, _ = mm.keepManualNote()
+		} else {
+			mm.closeManual()
+			next = mm
 		}
 	case "comment":
 		next, cmd = m.sendComment(r.Index)

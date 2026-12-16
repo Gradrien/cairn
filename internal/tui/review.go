@@ -554,13 +554,28 @@ func (m Model) listReviewTests() (tea.Model, tea.Cmd) {
 	}
 }
 
-func (m Model) noteReviewStep(c *chantier.Chantier, n int, seen string) (tea.Model, tea.Cmd) {
+// noteReviewSteps writes, in a review's own plan, what the reviewer found
+// under each step: they keep it for the review, there is no agent to tell.
+func (m Model) noteReviewSteps(c *chantier.Chantier, rs []manualReport, ids []string) (tea.Model, tea.Cmd) {
 	s, err := state.Load(c.State.Path)
 	if err != nil || s == nil {
 		m.say("", err)
 		return m, nil
 	}
-	if !s.NoteManual(n, seen) {
+	var nums []string
+	for _, r := range rs {
+		mark, note := "✎", r.note
+		if r.ko {
+			mark = "✗"
+			if note == "" {
+				note = i18n.T("ne marche pas", "does not work")
+			}
+		}
+		if s.NoteManualAs(r.n-1, mark, note) {
+			nums = append(nums, fmt.Sprint(r.n))
+		}
+	}
+	if len(nums) == 0 {
 		return m, nil
 	}
 	if err := s.Save(); err != nil {
@@ -568,8 +583,13 @@ func (m Model) noteReviewStep(c *chantier.Chantier, n int, seen string) (tea.Mod
 		return m, nil
 	}
 	c.State = s
-	_ = journal.Append(config.ChantiersDir(), c.Key, fmt.Sprintf("relecture : étape %d ne marche pas", n+1))
-	m.say(fmt.Sprintf(i18n.T("Étape %d : noté sous l'étape, pour ta relecture (c pour commenter la PR).",
-		"Step %d: noted under the step, for your review (c to comment on the PR)."), n+1), nil)
+	st := m.drafts()
+	for _, id := range ids {
+		st.set(id, manualDraft{})
+	}
+	list := strings.Join(nums, ", ")
+	_ = journal.Append(config.ChantiersDir(), c.Key, fmt.Sprintf("relecture : notes sur l'étape %s", list))
+	m.say(fmt.Sprintf(i18n.T("Étape %s : noté sous l'étape, pour ta relecture (c pour commenter la PR).",
+		"Step %s: noted under the step, for your review (c to comment on the PR)."), list), nil)
 	return m, nil
 }
