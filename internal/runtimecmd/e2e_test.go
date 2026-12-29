@@ -35,7 +35,7 @@ type bench struct {
 func (b *bench) cairn(args ...string) (string, error) {
 	cmd := exec.Command(b.bin, args...)
 	// No multiplexer, no git, no claude: the runtime needs none of them.
-	cmd.Env = []string{"CAIRN_HOME=" + b.home, "PATH=/nowhere", "HOME=" + b.home}
+	cmd.Env = []string{"CAIRN_HOME=" + b.home, "PATH=/nowhere", "HOME=" + b.home, "CAIRN_RUNTIME_CONFIG=" + os.Getenv("CAIRN_RUNTIME_CONFIG")}
 	var errb bytes.Buffer
 	cmd.Stderr = &errb
 	out, err := cmd.Output()
@@ -57,7 +57,7 @@ func (b *bench) must(args ...string) string {
 func (b *bench) serve() {
 	b.t.Helper()
 	b.run = exec.Command(b.bin, "runtime", "serve")
-	b.run.Env = []string{"CAIRN_HOME=" + b.home, "PATH=/nowhere", "HOME=" + b.home}
+	b.run.Env = []string{"CAIRN_HOME=" + b.home, "PATH=/nowhere", "HOME=" + b.home, "CAIRN_RUNTIME_CONFIG=" + os.Getenv("CAIRN_RUNTIME_CONFIG")}
 	b.run.Stderr = &b.log
 	if err := b.run.Start(); err != nil {
 		b.t.Fatal(err)
@@ -252,5 +252,30 @@ func TestRuntimeStandsAlone(t *testing.T) {
 				t.Errorf("%s names an application", f)
 			}
 		}
+	}
+}
+
+// A server's configuration comes with its image: apart from the data, and
+// read-only.
+func TestConfigApartFromData(t *testing.T) {
+	b := newBench(t, "http://127.0.0.1:1/v1")
+	conf := filepath.Join(t.TempDir(), "conf")
+	if err := os.CopyFS(conf, os.DirFS(dir())); err != nil {
+		t.Fatal(err)
+	}
+	b.home = t.TempDir()
+	t.Setenv("CAIRN_HOME", b.home)
+	t.Setenv("CAIRN_RUNTIME_CONFIG", conf)
+	if err := os.Chmod(conf, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(conf, 0o700) })
+	b.serve()
+	b.must("job", "submit", "../../examples/odyssey/request.json")
+	if es, _ := os.ReadDir(filepath.Join(b.home, "runtime", "jobs")); len(es) != 1 {
+		t.Fatal("the job is not with the data")
+	}
+	if _, err := os.Stat(filepath.Join(conf, "jobs")); err == nil {
+		t.Fatal("the runtime wrote in its configuration")
 	}
 }

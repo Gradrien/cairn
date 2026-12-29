@@ -44,8 +44,20 @@ func defaults() Config {
 		Models: map[string]model.Config{}, Clients: []api.Client{}}
 }
 
-func dir() string       { return filepath.Join(config.Dir(), "runtime") }
-func file() string      { return filepath.Join(dir(), "config.json") }
+// dir holds what the runtime writes: jobs, lock, local token.
+func dir() string { return filepath.Join(config.Dir(), "runtime") }
+
+// confDir holds what it is given: config.json, agents/ and contracts/. A
+// server ships them with its image, read-only and apart from the data; they
+// hold no secret.
+func confDir() string {
+	if d := os.Getenv("CAIRN_RUNTIME_CONFIG"); d != "" {
+		return d
+	}
+	return dir()
+}
+
+func file() string      { return filepath.Join(confDir(), "config.json") }
 func tokenFile() string { return filepath.Join(dir(), "local.token") }
 
 func load() (Config, error) {
@@ -78,7 +90,7 @@ func load() (Config, error) {
 }
 
 func save(c Config) error {
-	if err := os.MkdirAll(dir(), 0o700); err != nil {
+	if err := os.MkdirAll(confDir(), 0o700); err != nil {
 		return err
 	}
 	data, err := json.MarshalIndent(c, "", "  ")
@@ -146,7 +158,7 @@ func options(c Config, version string) (jobs.Options, error) {
 }
 
 func each(sub, ext string, f func(name string, data []byte) error) error {
-	es, err := os.ReadDir(filepath.Join(dir(), sub))
+	es, err := os.ReadDir(filepath.Join(confDir(), sub))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -158,7 +170,7 @@ func each(sub, ext string, f func(name string, data []byte) error) error {
 		if !ok || strings.HasPrefix(name, ".") {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(dir(), sub, e.Name()))
+		data, err := os.ReadFile(filepath.Join(confDir(), sub, e.Name()))
 		if err != nil {
 			return err
 		}

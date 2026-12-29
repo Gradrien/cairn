@@ -42,7 +42,7 @@ refuse des appels qui seraient passés.
 **D9 — N'annoncer que ce qui marche.** Une capacité absente n'est pas listée, un champ inconnu est refusé, un chiffre
 inconnu vaut `null`.
 
-**D10 — OUVERTE : où tourne le runtime pour Odyssey ?** Odyssey est hébergée ; Cairn est sur un portable.
+**D10 — Pour Odyssey, le runtime tourne sur le serveur d'Odyssey** (option A, choisie le 29/12/2026). Odyssey est hébergée ; Cairn est sur un portable.
 
 | Option | Pour | Contre |
 |---|---|---|
@@ -50,7 +50,9 @@ inconnu vaut `null`.
 | B. Tunnel vers le portable | modèles locaux | portable éteint = indisponible ; une porte ouverte chez soi |
 | C. Cairn va chercher les jobs chez Odyssey | rien d'exposé | nouveau protocole des deux côtés ; Cairn connaîtrait ses clients |
 
-Recommandation : **A**, en gardant B pour les essais. C seulement si les données ne doivent jamais quitter le portable.
+Conséquences : la rétention (R6) passe avant toute donnée réelle, et la configuration est séparée des données pour être
+livrée avec l'image. Voir [deploiement.md](deploiement.md). *À revoir* si l'hébergeur n'offre pas de disque persistant, ou
+si les données ne doivent jamais quitter le portable (option C).
 
 **D11 — Pas de planificateur, de mémoire, de routeur ni de multi-agent.** Raisons dans
 [l'architecture](03-architecture.md#ce-que-je-conteste-dans-la-vision). *À revoir* avec la baseline R1.

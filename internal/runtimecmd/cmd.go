@@ -58,7 +58,7 @@ func initConfig() error {
 		return fmt.Errorf(i18n.T("%s existe déjà", "%s already exists"), file())
 	}
 	for _, d := range []string{"agents", "contracts"} {
-		if err := os.MkdirAll(filepath.Join(dir(), d), 0o700); err != nil {
+		if err := os.MkdirAll(filepath.Join(confDir(), d), 0o700); err != nil {
 			return err
 		}
 	}
@@ -114,6 +114,9 @@ func addClient(args []string) error {
 func localToken() (string, error) {
 	data, err := os.ReadFile(tokenFile())
 	if errors.Is(err, os.ErrNotExist) {
+		if err := os.MkdirAll(dir(), 0o700); err != nil {
+			return "", err
+		}
 		t := newToken()
 		return t, os.WriteFile(tokenFile(), []byte(t+"\n"), 0o600)
 	}

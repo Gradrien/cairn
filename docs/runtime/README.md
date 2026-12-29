@@ -11,6 +11,7 @@ Il vit dans le même binaire que la TUI, sans en dépendre : il n'a besoin ni de
 | [02-gap-analysis.md](02-gap-analysis.md) | existant, besoin, écart ; le contrat Odyssey point par point |
 | [03-architecture.md](03-architecture.md) | l'architecture cible, les cycles de vie, ce qui est contesté dans la vision |
 | [04-migration.md](04-migration.md) | l'ordre des étapes, par dépendances |
+| [deploiement.md](deploiement.md) | l'installer sur un serveur, à côté d'une application |
 | [decisions.md](decisions.md) | les décisions et ce qui les ferait changer |
 
 ## Essayer

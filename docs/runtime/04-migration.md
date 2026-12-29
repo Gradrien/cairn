@@ -9,7 +9,7 @@ utilisable.
   ├──────► R6 rétention
   └──────► R3 approbations ──► R4 MCP
                  └───────────► R5 bac à sable ──► outils shell et fichiers
- D10 (où tourne le runtime) ──► premier job soumis par la vraie Odyssey
+ hébergeur vérifié (disque, réseau) ──► premier job synthétique soumis par la vraie Odyssey ──► (avec R6) données réelles
  S0 CI ──► S1 fiches atomiques ──► S2 extraire les opérations de chantier de la TUI
 ```
 

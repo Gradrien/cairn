@@ -52,6 +52,6 @@ contrat fournis en fichiers : aucun mot d'Odyssey n'entre dans le code, et un te
    Qwen2.5). Cairn refuse proprement en `budget_tokens_exceeded`. Partir de 40 000 et ajuster sur mesures.
 2. **`usage` ne sait pas dire « incomplet ».** Si une panne coupe un appel, ce qu'il a consommé est inconnu et le total
    devient `null`, alors que les autres appels sont connus. Proposition : ajouter `usage.partial` et garder les chiffres.
-3. **Le contrat suppose que Cairn est joignable.** Odyssey est hébergée, Cairn écoute la machine locale. C'est la
-   question ouverte la plus importante (D10).
+3. **Le contrat suppose que Cairn est joignable.** Odyssey est hébergée, Cairn écoute la machine locale.
+   Tranché : le runtime ira sur le serveur d'Odyssey (D10).
 4. **Les énumérations du contrat obligent à le réviser** à chaque nouvel agent. Mieux vaut des noms découverts.
