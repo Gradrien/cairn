@@ -255,6 +255,16 @@ shows the chantiers as a board by phase, `\` folds the list away so the detail g
 
 ---
 
+<sub>FOR APPLICATIONS</sub>
+
+### A headless agent runtime, in the same binary.
+
+`cairn runtime serve` lets an application submit work to an agent over a local HTTP API: durable jobs that survive a
+crash, budgets, cancellation, and answers checked against a JSON Schema. It needs no herdr, project or terminal, and it
+is young: read-only tools, no approvals or MCP yet. See [docs/runtime](docs/runtime/README.md) (in French).
+
+---
+
 <sub>GET STARTED</sub>
 
 ### Your first chantier in three steps.

@@ -21,6 +21,7 @@ import (
 	"cairn/internal/images"
 	"cairn/internal/mux"
 	"cairn/internal/native"
+	"cairn/internal/runtimecmd"
 	"cairn/internal/state"
 	"cairn/internal/tui"
 	"cairn/internal/update"
@@ -63,6 +64,10 @@ func usage() string {
                    (key a, confirm, answer --index 0 --option 1, side --index 2…)
   cairn ensure     crée l'espace cairn s'il manque et y lance cairn, sans changer le focus
                    (hook de démarrage du plugin herdr : le bouton reste dans la barre latérale)
+  cairn runtime init|serve|client
+                   runtime d'agents sans écran, pour les applications (API HTTP locale)
+  cairn job submit|get|events|cancel|list|capabilities
+                   ses jobs, en ligne de commande
 
 herdr, l'app Herdr ou Rex : celui où cairn tourne, ou "mux" dans la config, ou
 CAIRN_MUX=herdr|herdr-app|rex.
@@ -95,6 +100,10 @@ Config : ~/.cairn/config.json · Chantiers : ~/.cairn/chantiers/<TICKET>.md
                    (key a, confirm, answer --index 0 --option 1, side --index 2…)
   cairn ensure     creates the cairn workspace if missing and runs cairn in it, without
                    moving focus (herdr plugin startup hook: the button stays in the sidebar)
+  cairn runtime init|serve|client
+                   headless agent runtime, for applications (local HTTP API)
+  cairn job submit|get|events|cancel|list|capabilities
+                   its jobs, from the command line
 
 herdr, the Herdr app or Rex: the one cairn runs in, or "mux" in the config, or
 CAIRN_MUX=herdr|herdr-app|rex.
@@ -136,6 +145,16 @@ func main() {
 		return
 	case "projects":
 		listProjects(cfg)
+		return
+	case "runtime", "job":
+		// The runtime works without a project, a multiplexer or a screen.
+		run := runtimecmd.Job
+		if flag.Arg(0) == "runtime" {
+			run = func(args []string) error { return runtimecmd.Runtime(args, version()) }
+		}
+		if err := run(flag.Args()[1:]); err != nil {
+			fail(err)
+		}
 		return
 	}
 	// The TUI opens anyway, on its settings, to fix what is wrong.
@@ -353,6 +372,20 @@ func listProjects(cfg config.Config) {
 	for _, p := range cfg.Projects {
 		fmt.Printf("%-10s %-8s %-12s %s\n", p.Name, p.Key+"-", p.Tracker, p.Repo)
 	}
+}
+
+// version names this build: the commit it was made from, when known.
+func version() string {
+	rev := buildRev
+	if r, modified, ok := update.Build(); rev == "" && ok {
+		if rev = r; modified {
+			rev += "-modified"
+		}
+	}
+	if rev == "" {
+		return "dev"
+	}
+	return rev
 }
 
 // updates says how this build checks for updates. CAIRN_NO_UPDATE_CHECK turns

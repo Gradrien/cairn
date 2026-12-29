@@ -1,0 +1,470 @@
+{
+ "verify": [
+  "sources_grounded"
+ ],
+ "schema": {
+  "type": "object",
+  "properties": {
+   "summary": {
+    "type": "string",
+    "minLength": 1
+   },
+   "findings": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "statement": {
+       "type": "string",
+       "minLength": 1
+      },
+      "kind": {
+       "enum": [
+        "observation",
+        "hypothesis",
+        "recommendation"
+       ]
+      },
+      "sources": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "label": {
+          "type": "string",
+          "minLength": 1
+         },
+         "ref": {
+          "type": "string",
+          "minLength": 1
+         },
+         "kind": {
+          "enum": [
+           "context",
+           "url",
+           "artifact",
+           "test"
+          ]
+         },
+         "claim": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "required": [
+         "label",
+         "ref",
+         "kind",
+         "claim"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "statement",
+      "kind",
+      "sources"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "proposed_changes": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$"
+      },
+      "target_type": {
+       "enum": [
+        "task",
+        "skill_assessment",
+        "resource",
+        "roadmap",
+        "journal_draft"
+       ]
+      },
+      "target_id": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "expected_version": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "operation": {
+       "enum": [
+        "create",
+        "update"
+       ]
+      },
+      "patch": {
+       "type": "object"
+      },
+      "rationale": {
+       "type": "string",
+       "minLength": 1
+      },
+      "sources": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "label": {
+          "type": "string",
+          "minLength": 1
+         },
+         "ref": {
+          "type": "string",
+          "minLength": 1
+         },
+         "kind": {
+          "enum": [
+           "context",
+           "url",
+           "artifact",
+           "test"
+          ]
+         },
+         "claim": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "required": [
+         "label",
+         "ref",
+         "kind",
+         "claim"
+        ],
+        "additionalProperties": false
+       },
+       "minItems": 1
+      }
+     },
+     "required": [
+      "id",
+      "target_type",
+      "target_id",
+      "expected_version",
+      "operation",
+      "patch",
+      "rationale",
+      "sources"
+     ],
+     "additionalProperties": false,
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "target_type": {
+          "const": "task"
+         }
+        }
+       },
+       "then": {
+        "properties": {
+         "patch": {
+          "type": "object",
+          "properties": {
+           "title": {
+            "type": "string",
+            "minLength": 1
+           },
+           "description": {
+            "type": "string",
+            "minLength": 1
+           },
+           "status": {
+            "enum": [
+             "planned",
+             "in_progress",
+             "done",
+             "blocked",
+             "skipped",
+             "cancelled"
+            ]
+           },
+           "due_date": {
+            "type": "string",
+            "format": "date"
+           },
+           "priority": {
+            "enum": [
+             "low",
+             "normal",
+             "high"
+            ]
+           }
+          },
+          "required": [],
+          "additionalProperties": false,
+          "minProperties": 1
+         },
+         "operation": {
+          "const": "update"
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "target_type": {
+          "const": "skill_assessment"
+         }
+        }
+       },
+       "then": {
+        "properties": {
+         "patch": {
+          "type": "object",
+          "properties": {
+           "skill_id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$"
+           },
+           "level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+           },
+           "rationale": {
+            "type": "string",
+            "minLength": 1
+           },
+           "evidence_ids": {
+            "type": "array",
+            "items": {
+             "type": "string",
+             "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$"
+            },
+            "uniqueItems": true
+           }
+          },
+          "required": [
+           "skill_id",
+           "level",
+           "rationale",
+           "evidence_ids"
+          ],
+          "additionalProperties": false
+         },
+         "operation": {
+          "const": "create"
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "target_type": {
+          "const": "resource"
+         }
+        }
+       },
+       "then": {
+        "properties": {
+         "patch": {
+          "type": "object",
+          "properties": {
+           "title": {
+            "type": "string",
+            "minLength": 1
+           },
+           "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://"
+           },
+           "type": {
+            "enum": [
+             "course",
+             "paper",
+             "repository",
+             "documentation",
+             "article",
+             "website",
+             "video",
+             "book"
+            ]
+           },
+           "description": {
+            "type": "string",
+            "minLength": 1
+           }
+          },
+          "required": [
+           "title",
+           "url",
+           "type"
+          ],
+          "additionalProperties": false
+         },
+         "operation": {
+          "const": "create"
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "target_type": {
+          "const": "roadmap"
+         }
+        }
+       },
+       "then": {
+        "properties": {
+         "patch": {
+          "type": "object",
+          "properties": {
+           "reason": {
+            "type": "string",
+            "minLength": 1
+           },
+           "changes": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "task_id": {
+               "type": "string",
+               "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$"
+              },
+              "new_due_date": {
+               "type": "string",
+               "format": "date"
+              }
+             },
+             "required": [
+              "task_id",
+              "new_due_date"
+             ],
+             "additionalProperties": false
+            },
+            "minItems": 1
+           }
+          },
+          "required": [
+           "reason",
+           "changes"
+          ],
+          "additionalProperties": false
+         },
+         "operation": {
+          "const": "update"
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "target_type": {
+          "const": "journal_draft"
+         }
+        }
+       },
+       "then": {
+        "properties": {
+         "patch": {
+          "type": "object",
+          "properties": {
+           "title": {
+            "type": "string",
+            "minLength": 1
+           },
+           "body_markdown": {
+            "type": "string",
+            "minLength": 1
+           },
+           "date": {
+            "type": "string",
+            "format": "date"
+           }
+          },
+          "required": [
+           "title",
+           "body_markdown",
+           "date"
+          ],
+          "additionalProperties": false
+         },
+         "operation": {
+          "const": "create"
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "operation": {
+          "const": "update"
+         }
+        }
+       },
+       "then": {
+        "properties": {
+         "target_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$"
+         },
+         "expected_version": {
+          "type": "integer",
+          "minimum": 1
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "operation": {
+          "const": "create"
+         }
+        }
+       },
+       "then": {
+        "properties": {
+         "target_id": {
+          "type": "null"
+         },
+         "expected_version": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "required": [
+   "summary",
+   "findings",
+   "proposed_changes"
+  ],
+  "additionalProperties": false
+ }
+}

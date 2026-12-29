@@ -1,0 +1,30 @@
+{
+  "protocol_version": "1.0",
+  "request_id": "req-fixture",
+  "correlation_id": "corr-fixture",
+  "workspace_id": "test-workspace",
+  "role": "reviewer",
+  "objective": "Évaluer une expérience synthétique (fixture)",
+  "context": [
+    {
+      "type": "experiment",
+      "id": "exp-fixture",
+      "version": 1,
+      "classification": "public",
+      "fields": [
+        "summary"
+      ],
+      "content": {
+        "summary": "Données fictives"
+      }
+    }
+  ],
+  "tools": [],
+  "limits": {
+    "max_tokens": 1000,
+    "max_cost_eur": null,
+    "max_runtime_sec": 60,
+    "max_tool_calls": 0
+  },
+  "output_contract": "odyssey-recommendation-v1"
+}
